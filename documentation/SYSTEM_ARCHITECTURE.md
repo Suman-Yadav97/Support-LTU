@@ -1,215 +1,696 @@
-# Support LTU – System Architecture
+# System Architecture
 
-## 1. Architecture Overview
+## 1. Introduction
 
-Support LTU follows a modular application architecture using Flask.
+Support LTU is a Flask-based Student Support Management System designed to support the management of student support requests, communication, resources and administrative activities at Leeds Trinity University.
 
-The application is designed to separate presentation, application logic, business operations, data access and data storage.
+The system will provide a centralised platform for Students, Staff, Admin and Superadmin users while protecting confidential information through authentication, role-based access control, secure data storage and controlled access to system functions.
 
-The architecture aims to provide maintainability, security, reliability and flexibility for future development.
+The architecture is designed to be modular, maintainable, secure and extensible. Individual components will be developed incrementally so that future changes can be introduced without requiring major restructuring.
 
-## 2. High-Level Architecture
+This document describes the intended system architecture. It distinguishes the initial application foundation from features that remain planned for implementation.
 
-The intended system consists of the following layers:
+## 2. Architectural Approach
 
-1. **Presentation Layer:** HTML, CSS, JavaScript and Bootstrap 5.
-2. **Application Layer:** Flask application, routes and Blueprints.
-3. **Business Logic Layer:** Services responsible for application operations and business rules.
-4. **Data Access Layer:** Repositories responsible for database operations.
-5. **Data Storage Layer:** SQLite, MongoDB and secure file storage.
-6. **Caching Layer:** A separate persistent fallback mechanism for previously retrieved support-request information.
+The application will use a modular Flask architecture supported by clear separation of responsibilities.
 
-## 3. Backend Architecture
+The main architectural principles are:
 
-The Flask backend uses the application factory pattern.
+- Separation of presentation, application logic and data access.
+- Modular development using Flask Blueprints.
+- Reusable business logic through service components.
+- Centralised authentication and authorisation.
+- Separation of confidential operational data from general content.
+- Secure handling of personal information and authentication credentials.
+- Controlled database access through dedicated data-access components.
+- Automated testing and database migrations.
+- Configurable security and application settings.
 
-The `create_app()` function creates and configures the Flask application. This separates application configuration from application startup and supports automated testing.
+The architecture should avoid placing database queries, authentication rules and business logic directly inside route handlers.
 
-Flask Blueprints will organise application functionality into separate modules.
+## 3. High-Level System Architecture
 
-The planned backend structure includes:
+The system will consist of the following logical layers:
 
-- `app/models/` – Database models.
-- `app/routes/` – Application routes and Blueprints.
-- `app/services/` – Business logic and application operations.
-- `app/repositories/` – Database access operations.
-- `app/templates/` – HTML templates.
-- `app/static/` – CSS, JavaScript and static assets.
+### 3.1 Presentation Layer
 
-## 4. User Roles and Access Control
+The presentation layer provides the user interface through which users interact with Support LTU.
 
-The system is designed around four roles:
+Technologies:
 
-### Student
-- Submit and monitor support requests.
-- Communicate with authorised support staff.
-- Access relevant resources and announcements.
+- HTML
+- CSS
+- JavaScript
+- Bootstrap 5
+- Jinja2 templates
 
-### Staff
-- View and manage assigned support requests.
-- Record appropriate case updates and internal notes.
-- Communicate with students within their permissions.
+Responsibilities:
 
-### Admin
-- Manage student and staff accounts.
-- Assign roles and manage administrative activities.
-- Monitor relevant operational information.
+- Login and account activation pages.
+- Password recovery pages.
+- Role-specific dashboards.
+- Student support request interfaces.
+- Staff support management interfaces.
+- Administrative interfaces.
+- Knowledge-base and resource pages.
+- Notifications and announcements.
 
-### Superadmin
-- Manage system-wide administration and permissions.
-- Manage administrative accounts and system settings.
-- Perform authorised privileged operations.
+The presentation layer will display only information and actions permitted for the authenticated user.
 
-Access to confidential student information will follow least-privilege principles. Administrative privileges will not automatically provide unrestricted access to confidential support-case content. Sensitive access will require appropriate authorisation and audit logging.
+Hiding an interface element does not constitute security enforcement. All access restrictions must also be checked on the server.
 
-## 5. Database Architecture
+### 3.2 Application Layer
 
-The system will use two databases with separate responsibilities.
+The application layer manages incoming requests and coordinates the relevant application components.
 
-### 5.1 SQLite – Primary Operational Database
+It will use Flask Blueprints to separate application modules.
 
-SQLite will store structured application records and confidential information, including:
+Planned modules include:
 
-- User accounts and authentication records.
-- Student and staff details.
+- Authentication.
+- User management.
+- Role and permission management.
+- Student management.
+- Staff management.
+- Support case management.
+- Communication and notes.
+- Notifications.
+- Announcements.
+- Knowledge base and resources.
+- Administration.
+- Audit and security monitoring.
+
+Route handlers should validate incoming requests, apply relevant access controls and delegate business operations to service components.
+
+### 3.3 Business Logic Layer
+
+The business logic layer contains the application's core rules and workflows.
+
+Planned service components include:
+
+- Authentication service.
+- Account invitation and activation service.
+- Password recovery service.
+- Email encryption service.
+- Role and permission service.
+- Student and staff management service.
+- Support case service.
+- Notification service.
+- Audit logging service.
+- File management service.
+- Cache management service.
+
+Services will coordinate business operations and apply validation and security requirements independently of the user interface.
+
+### 3.4 Data Access Layer
+
+The data access layer manages communication between application services and the underlying storage systems.
+
+It will provide separate access components for:
+
+- SQLite through Flask-SQLAlchemy.
+- MongoDB through PyMongo.
+- File storage.
+- Persistent cache storage.
+
+The separation of data access responsibilities will reduce direct database dependencies within business logic and make future changes easier to manage.
+
+### 3.5 Data Storage Layer
+
+The storage layer consists of the databases and supporting storage mechanisms.
+
+**SQLite – Primary operational database**
+
+Stores:
+
+- User accounts and profiles.
+- Encrypted email addresses and lookup hashes.
+- Password hashes.
 - Roles and permissions.
-- Support cases and confidential case information.
-- Case assignments, messages and internal notes.
-- Invitation and password-reset records.
-- Session and MFA records.
-- Audit records.
-- Notification events and delivery tracking.
-- Privacy acknowledgements and relevant consent records.
+- Invitations and activation records.
+- Password-reset records.
+- MFA settings and recovery codes.
+- Server-side session records.
+- Support cases and confidential information.
+- Case messages, notes and assignments.
+- File metadata.
+- Audit logs.
+- Notifications and delivery records.
+- Privacy acknowledgements and consent records.
+- System settings.
 
-Flask-SQLAlchemy will manage relational database operations.
+SQLite will be the authoritative source for operational and confidential application data.
 
-### 5.2 MongoDB – Content Database
+**MongoDB – Content database**
 
-MongoDB will store suitable non-sensitive document-oriented content, including:
+Stores:
 
 - Knowledge-base articles.
 - General student resources.
-- Frequently asked questions.
-- Public and general announcements.
+- FAQs.
+- Public announcements.
 - Notification templates.
-- Contextual help content.
+- Help content.
+- Content categories.
+- Content revision information.
 
-Confidential student support information and private staff notes will not be stored in MongoDB.
+MongoDB will not store passwords, authentication secrets, confidential support-case descriptions, private staff notes or authoritative audit records.
 
-### 5.3 Secure File Storage
+**File storage**
 
-Uploaded documents and attachments will be stored separately from the databases using an appropriately secured file-storage mechanism.
+Uploaded files will be stored separately from both databases.
 
-SQLite will maintain the associated metadata, ownership, storage references and access permissions.
+SQLite will maintain file metadata and secure storage references. File access will be controlled through application-level authorisation.
 
-## 6. Caching and Availability Architecture
+**Persistent cache**
 
-The system will include a persistent fallback mechanism for previously retrieved support-request information.
+A separate persistent caching mechanism will maintain selected support-request information for read-only fallback access when the primary database is unavailable.
 
-The proposed design includes:
+The cache will not replace the authoritative SQLite database.
 
-- SQLite remains the authoritative source of support-case information.
-- A separate persistent cache stores an authorised snapshot of selected support-request data.
-- The snapshot is refreshed once daily after a successful retrieval.
-- If the primary database becomes unavailable, the application can display the last successfully retrieved snapshot where permitted.
-- Failed refreshes will not overwrite the previous successful snapshot.
-- Cached information will display its last-updated timestamp.
-- Cached data will be read-only and will not overwrite newer live records.
+## 4. Authentication and Account Lifecycle Architecture
 
-The cache will require appropriate encryption and access controls because it may contain confidential student information.
+Authentication will be centralised so that all protected modules use the same account and session controls.
 
-The exact cache technology and deployment arrangement will be selected during implementation after considering the hosting environment and recovery requirements.
+### 4.1 Account Creation
 
-## 7. Security Architecture
+- Public self-registration will not be available.
+- Admin users will create Student and Staff accounts and assign their roles.
+- The initial Superadmin account will be provisioned through a restricted setup process.
+- Newly created Student and Staff accounts will initially have the `INVITED` status.
 
-Security will be integrated throughout the application.
+### 4.2 Invitation and Account Activation Workflow
 
-The planned controls include:
+The account activation process will follow this sequence:
 
-- Argon2id password hashing.
-- AES-256-GCM encryption for sensitive email addresses.
-- Separate HMAC-SHA256 lookup hashes for email searches.
-- Role-based access control and least-privilege permissions.
-- Mandatory MFA for Staff, Admin and Superadmin, with optional MFA for Students.
-- Secure invitation and password-reset processes.
-- Server-side session management without refresh tokens.
-- Role-based idle session expiry and an absolute session lifetime.
-- Temporary account lockout and login rate limiting.
+1. An administrator creates a Student or Staff account and assigns the appropriate role.
+2. The system generates a cryptographically secure invitation token.
+3. Only a hash of the invitation token is stored in SQLite.
+4. The invitation link is sent to the registered email address.
+5. The invited user opens the link.
+6. The system validates the invitation token, expiry and usage status.
+7. A valid invitation directs the user to the email OTP verification page.
+8. The system generates a six-digit OTP and sends it to the registered email address.
+9. The user enters the OTP.
+10. After successful verification, the system generates a short-lived, single-use activation authorisation.
+11. The user is redirected to the password setup page.
+12. The user creates and confirms a password.
+13. The user acknowledges the applicable privacy notice.
+14. The system stores the Argon2id password hash, records the privacy acknowledgement, consumes the invitation and activation authorisation, records email verification and changes the account status to `ACTIVE`.
+15. The user is redirected to the login page.
+
+The activation authorisation is required to complete password setup. An invitation link alone must not provide access to the password creation process.
+
+Expired invitations will direct users to an invitation-expired page where they can request a replacement. Invalid, consumed or invalidated invitations will be rejected.
+
+Invitation renewal will be available through student self-service and authorised administrative actions. Shared rate limits will apply across both routes.
+
+The invitation and OTP verification process confirms access to the registered email mailbox. It does not independently verify university identity or enrolment.
+
+### 4.3 Login Workflow
+
+1. User submits their registered email address and password.
+2. The system identifies the account using the email lookup hash.
+3. The stored password hash is verified using Argon2id.
+4. The system checks account status and applicable security restrictions.
+5. If MFA is required or enabled, the user completes the additional verification step.
+6. On successful authentication, the system creates a secure server-side session.
+7. The user is redirected to the appropriate role-based dashboard.
+
+The system will apply account lockout, rate limiting and security monitoring to authentication requests.
+
+### 4.4 Password Recovery
+
+Password recovery will use a separate registered-email OTP workflow.
+
+1. User requests a password reset.
+2. The system generates and sends a single-use OTP.
+3. The user verifies the OTP.
+4. The user creates a new password.
+5. The system stores the new Argon2id password hash.
+6. Existing authenticated sessions are revoked.
+7. The password-reset event is recorded and the account owner is notified.
+
+Password-reset OTPs and activation OTPs will use separate records and verification logic. An OTP issued for one purpose must never authorise the other process.
+
+### 4.5 Account Status Management
+
+The system will use the following account statuses:
+
+| Status | Meaning |
+|---|---|
+| `INVITED` | Account created but activation not completed |
+| `ACTIVE` | Account activated and permitted to authenticate |
+| `LOCKED` | Temporarily locked following repeated failed login attempts |
+| `DISABLED` | Restricted by an authorised administrator |
+| `DEACTIVATED` | Account closed or no longer active |
+
+Temporary lockout will expire automatically according to the configured lockout period.
+
+An administratively disabled account will remain unable to authenticate until an authorised administrator re-enables it.
+
+## 5. Authorisation and Role-Based Access Control
+
+Support LTU will use Role-Based Access Control (RBAC).
+
+The four roles are:
+
+- Student.
+- Staff.
+- Admin.
+- Superadmin.
+
+Permissions will be defined centrally and checked on the server side.
+
+The system will apply the principle of least privilege. A user must not gain access to another user's information simply by changing a URL, request parameter or record identifier.
+
+Superadmin will have the highest administrative privileges for system management. Access to confidential student case information will remain purpose-based, explicitly authorised and audited.
+
+Changes to roles, permissions and privileged account settings will trigger appropriate security checks, audit events and notifications.
+
+## 6. Session and Security Architecture
+
+The application will use server-side session management and will not use refresh tokens in the initial implementation.
+
+Session controls will include:
+
+- Secure session-cookie configuration.
+- HttpOnly cookies.
+- Secure cookies in HTTPS deployments.
+- SameSite protection.
 - CSRF protection.
-- Secure cookie configuration and HTTPS in production.
-- Session revocation after relevant security events.
-- Audit logging of privileged and security-sensitive activities.
-- Security-related email notifications without exposing confidential information.
-- Secure file-upload and access controls.
-- Protected encryption keys and appropriate backup procedures.
+- Session identifier regeneration after login.
+- Role-based idle timeouts.
+- An eight-hour proposed absolute session lifetime.
+- Concurrent session limits.
+- Centralised session revocation.
 
-Detailed security requirements and implementation decisions will be maintained in `SECURITY_IMPLEMENTATION.md`.
+Proposed idle timeouts:
 
-## 8. Reliability and Data Protection
+| Role | Idle timeout |
+|---|---:|
+| Student | 30 minutes |
+| Staff | 15 minutes |
+| Admin | 10 minutes |
+| Superadmin | 10 minutes |
 
-The application will follow these principles:
+Proposed concurrent session limits:
 
-- Maintain a clear authoritative source for operational data.
-- Protect confidential information in databases, caches and backups.
-- Retain the last successful cached snapshot when refresh operations fail.
-- Prevent stale information from overwriting current records.
-- Record important administrative and security events.
-- Use controlled database migrations when schemas change.
-- Test backup restoration and recovery procedures.
-- Apply appropriate data-retention and privacy requirements.
+| Role | Maximum active sessions |
+|---|---:|
+| Student | 3 |
+| Staff | 2 |
+| Admin | 1 |
+| Superadmin | 1 |
 
-## 9. Architecture Principles
+Sessions must be revoked after logout, password reset, account disabling or deactivation, role changes, MFA reset and other relevant security events.
 
-The system will follow these principles:
+MFA will be mandatory for Staff, Admin and Superadmin. Students may enable it voluntarily.
 
-- Separation of concerns.
-- Modular development.
-- Least-privilege access.
-- Secure handling of confidential information.
-- Separation of business logic and data access.
-- Reusable application components.
-- Testability and maintainability.
-- Clear database responsibilities.
-- Resilience and controlled recovery from failures.
-- Flexibility for future architectural changes.
+The initial MFA implementation will use TOTP-compatible authenticator applications with securely stored recovery codes.
 
-## 10. Current Implementation Status
-Implemented
+## 7. Email Encryption and Secret Management
+
+Email addresses will be encrypted at rest using AES-256-GCM.
+
+A separate HMAC-SHA256 lookup hash will support email lookup and uniqueness checks without storing plaintext email addresses.
+
+The encryption and HMAC keys must be separate and must not be stored in the database or committed to source control.
+
+Application secrets will be loaded from environment-based configuration during local development. Production deployment should use an appropriate secrets-management solution.
+
+Passwords will be stored using Argon2id password hashing.
+
+Invitation tokens, OTPs, activation authorisations and MFA recovery codes will be stored as secure hashes where applicable. TOTP secrets will be encrypted at rest.
+
+## 8. Caching and Availability Architecture
+
+The system will include a persistent, read-only fallback cache for selected support-request information.
+
+The purpose of this cache is to allow authorised users to view the most recent successfully retrieved snapshot when the primary SQLite database is temporarily unavailable.
+
+### 8.1 Cache Refresh
+
+- Selected support-request information will be retrieved from SQLite.
+- A successful refresh will update the cached snapshot once per day.
+- The snapshot will contain only the approved fields required for fallback viewing.
+- The cache will record the last successful refresh timestamp.
+- If a refresh fails, the previous successful snapshot will be retained.
+
+### 8.2 Database Unavailability
+
+If SQLite becomes unavailable:
+
+- The application may display the last successful cached snapshot.
+- Access must remain subject to the user's role and permissions.
+- The interface must identify cached information as potentially outdated.
+- The last successful refresh timestamp must be displayed.
+- The cache must not be treated as the authoritative source of current case information.
+- New or modified records will not initially be accepted through the fallback cache.
+
+### 8.3 Data Integrity
+
+The cache will be read-only in the initial implementation.
+
+It must never overwrite live SQLite records with stale information.
+
+The cache technology and storage mechanism will be selected during implementation based on deployment and security requirements.
+
+## 9. Notifications and Audit Logging
+
+The system will maintain separate mechanisms for audit logging and notifications.
+
+### 9.1 Audit Logging
+
+Security-relevant and administrative actions will be recorded in SQLite.
+
+Audit events may include:
+
+- Authentication successes and failures.
+- Account creation and activation.
+- Invitation generation, renewal and invalidation.
+- OTP generation, resend and verification outcomes.
+- Password changes and resets.
+- Account lockouts and administrative disabling.
+- Role and permission changes.
+- MFA configuration changes.
+- Session revocation.
+- Access to sensitive administrative functions.
+- Important support-case access and modifications.
+
+Audit records will include relevant actor, action, target, timestamp and outcome information.
+
+Raw passwords, OTPs, invitation tokens and activation authorisations must never be recorded.
+
+### 9.2 Notifications
+
+Notifications will be generated for relevant user and security events.
+
+Examples include:
+
+- Account invitations.
+- Successful account activation.
+- Password resets.
+- Suspicious login activity.
+- Account lockouts.
+Administrative account changes.
+
+Role and permission changes.
+
+Support-case assignments and status updates.
+
+Relevant announcements.
+
+Email notifications must not disclose confidential support-case descriptions, private notes or authentication secrets.
+
+Notification delivery will be tracked separately from the authoritative audit record. Failed deliveries may be retried through a controlled process.
+
+10. File Management Architecture
+
+Uploaded files will be stored separately from SQLite and MongoDB.
+
+The application will validate files before accepting them.
+
+Planned controls include:
+
+Permitted file-type validation.
+
+File-size limits.
+
+Secure internal storage identifiers.
+
+Storage outside the public web directory.
+
+Access checks before file retrieval.
+
+Association with the relevant support case and uploader.
+
+Controlled deletion and retention.
+
+SQLite will store the metadata needed to identify, manage and authorise access to each file.
+
+11. Technology Stack
+
+The planned technology stack is:
+
+Component
+
+Technology
+
+Backend framework
+
+Flask
+
+Programming language
+
+Python 3.12
+
+Relational database
+
+SQLite
+
+ORM
+
+Flask-SQLAlchemy
+
+Database migrations
+
+Flask-Migrate / Alembic
+
+Document database
+
+MongoDB
+
+MongoDB integration
+
+PyMongo
+
+Authentication support
+
+Flask-Login
+
+Server-side sessions
+
+Flask-Session
+
+Form handling and CSRF
+
+Flask-WTF
+
+Rate limiting
+
+Flask-Limiter
+
+Password hashing
+
+Argon2id through argon2-cffi
+
+Encryption
+
+AES-256-GCM through cryptography
+
+Email lookup
+
+HMAC-SHA256
+
+Frontend
+
+HTML, CSS, JavaScript
+
+UI framework
+
+Bootstrap 5
+
+Templates
+
+Jinja2
+
+Testing
+
+pytest
+
+Version control
+
+Git and GitHub
+
+Additional infrastructure components, such as the persistent cache backend, production session store and email delivery provider, will be selected when their deployment requirements are established.
+
+12. Project Structure
+
+The application will follow a modular project structure.
+
+Planned structure:
+
+Support-LTU/
+│
+├── app/
+│   ├── models/
+│   ├── routes/
+│   ├── services/
+│   ├── repositories/
+│   ├── templates/
+│   ├── static/
+│   ├── utils/
+│   ├── extensions.py
+│   └── __init__.py
+│
+├── documentation/
+│
+├── instance/
+│
+├── migrations/
+│
+├── tests/
+│
+├── config.py
+├── requirements.txt
+├── run.py
+├── .env
+├── .env.example
+└── .gitignore
+
+The exact structure may evolve as modules are implemented.
+
+Responsibilities:
+
+models/: SQLAlchemy models and database entities.
+
+routes/: Flask Blueprint route handlers.
+
+services/: Business logic and application workflows.
+
+repositories/: Database access and data retrieval operations.
+
+templates/: Jinja2 HTML templates.
+
+static/: CSS, JavaScript and static assets.
+
+utils/: Shared helper functions and security utilities.
+
+extensions.py: Initialisation of Flask extensions.
+
+migrations/: Database schema migration files.
+
+tests/: Automated tests.
+
+documentation/: Project, architecture, security and development documentation.
+
+13. Testing Architecture
+
+Automated tests will be used to verify individual components and their interactions.
+
+Planned testing areas include:
+
+Application creation and configuration.
+
+Database connectivity and model relationships.
+
+Authentication and password hashing.
+
+Invitation and account activation.
+
+OTP expiry, attempt limits and single-use behaviour.
+
+Password recovery.
+
+Role and permission enforcement.
+
+Account lockout.
+
+Session creation and revocation.
+
+MFA configuration and verification.
+
+Email encryption and lookup.
+
+Support-case access restrictions.
+
+File upload and retrieval controls.
+
+Audit logging.
+
+Notification processing.
+
+Cache refresh and stale-data handling.
+
+Security-related tests must verify both authorised and unauthorised scenarios.
+
+The application must not be considered production-ready merely because individual unit tests pass. Integration, security and deployment testing will also be required.
+
+14. Development and Deployment Considerations
+
+Development will follow an incremental, module-based approach.
+
+Each module will be implemented, tested and documented before moving to the next major stage.
+
+Database schema changes will be managed through migrations.
+
+Sensitive configuration values, local databases, virtual environments and confidential test data must not be committed to GitHub.
+
+The Flask development server will be used only for local development. Production deployment will require a suitable production WSGI server and secure infrastructure configuration.
+
+Production deployment must also establish:
+
+HTTPS.
+
+Secure secret management.
+
+Persistent session storage.
+
+Appropriate rate-limit storage.
+
+Protected database and file backups.
+
+Monitoring and error handling.
+
+Data-retention procedures.
+
+Recovery and maintenance procedures.
+
+15. Current Implementation Status
+
+The following foundation components have been implemented:
 
 Flask application factory.
 
-Centralised application configuration.
+Initial Flask application configuration.
 
-Environment variable loading using python-dotenv.
+SQLAlchemy extension initialisation.
 
-Flask-SQLAlchemy extension initialisation.
+SQLite connection configuration.
 
-SQLite database URI configuration.
+Environment-based secret configuration.
 
 Application entry point.
 
 Initial automated application tests.
 
-Planned
+Initial project documentation.
 
-Flask Blueprints.
+The following architectural components are designed but have not yet been fully implemented:
 
-Service and repository layers.
+Authentication and account activation.
 
-SQLite models and database tables.
+Password hashing and recovery.
+
+Email encryption.
+
+Role-based access control.
+
+MFA.
+
+Server-side session enforcement and concurrent session control.
+
+User and support-case management.
 
 MongoDB integration.
 
-Authentication and role-based authorisation.
+File management.
 
-MFA and secure session management.
+Audit logging and notifications.
 
-Security and audit controls.
+Persistent fallback caching.
 
-Support-case management.
+Production deployment infrastructure.
 
-Persistent caching and fallback functionality.
-
-Secure file storage.
-
-Frontend templates and user interfaces.
+The architecture will be refined as implementation and testing reveal additional requirements. Any changes must be reflected in the relevant project documentation.

@@ -1,225 +1,940 @@
-# Support LTU – Database Design
+# Database Design
 
-## 1. Introduction
+## 1. Purpose
 
-Support LTU is designed to use SQLite and MongoDB for different data requirements.
+This document defines the planned database structure for Support LTU, a Flask-based Student Support Management System for Leeds Trinity University.
 
-SQLite will act as the primary operational database for structured and confidential application records. MongoDB will manage suitable non-sensitive document-oriented content.
+The system will use two databases with separate responsibilities:
 
-A separate persistent caching mechanism will support limited read-only access to previously retrieved information when the primary database is unavailable.
+- **SQLite:** Primary operational database for user accounts, authentication, permissions, support cases, confidential information, audit records and other structured operational data.
+- **MongoDB:** Database for non-sensitive, document-oriented content such as knowledge-base articles, general resources, FAQs and announcements.
 
-Uploaded files will be stored separately from both databases.
+Uploaded files will be stored separately from both databases. SQLite will maintain the associated file metadata and access references.
 
-## 2. SQLite – Primary Relational Database
+The design aims to protect confidential student information, maintain data integrity, support role-based access control and allow future changes without requiring major architectural restructuring.
 
-SQLite will store structured application records, confidential information and operational data.
+This document describes the planned schema. Tables, collections, relationships and constraints will be implemented incrementally during development.
 
-Flask-SQLAlchemy will be used to manage database models and operations.
+## 2. Database Architecture
 
-### 2.1 Planned Tables
+### 2.1 SQLite – Primary Operational Database
 
-| Table | Purpose |
-|---|---|
-| users | User accounts, encrypted email references and password hashes. |
-| student_profiles | Student-specific information. |
-| staff_profiles | Staff details and responsibilities. |
-| roles | Student, Staff, Admin and Superadmin roles. |
-| permissions | Individual system permissions. |
-| role_permissions | Relationships between roles and permissions. |
-| invitations | Secure account invitation records. |
-| login_attempts | Failed login attempts and temporary lockout information. |
-| password_resets | Password-reset verification records. |
-| user_sessions | Active session information and revocation status. |
-| mfa_settings | MFA configuration and activation status. |
-| recovery_codes | Hashed MFA recovery codes. |
-| support_cases | Student support requests and confidential case information. |
-| case_assignments | Staff assignments to support cases. |
-| case_status_history | Historical support-case status changes. |
-| case_messages | Student and staff communication. |
-| case_notes | Confidential internal staff notes. |
-| case_attachments | File metadata and secure storage references. |
-| audit_logs | Important application and administrative activities. |
-| notifications | Notification events and recipient information. |
-| notification_deliveries | Delivery status, attempts and timestamps. |
-| privacy_acknowledgements | Privacy notice versions and acknowledgement records. |
-| consent_records | Separate optional consent records where applicable. |
-| system_settings | Important operational and security settings. |
+SQLite will store structured and confidential application data, including:
 
-The final schema will be refined during implementation.
+- User accounts and account status.
+- Encrypted email addresses and email lookup hashes.
+- Student and staff profile information.
+- Roles and permissions.
+- Invitations and account activation records.
+- Authentication and password-reset records.
+- MFA configuration and recovery codes.
+- Server-side session records.
+- Support cases and case assignments.
+- Case messages, notes and status history.
+- File metadata and access information.
+- Audit logs.
+- Notification records and delivery tracking.
+- Privacy notice acknowledgements and consent records.
+- Application configuration and security settings.
 
-### 2.2 User Accounts and Roles
+SQLite will act as the authoritative source for these operational records.
 
-The application will support four distinct roles:
+### 2.2 MongoDB – Content Database
+
+MongoDB will store non-sensitive content that benefits from a flexible document structure, including:
+
+- Knowledge-base articles.
+- General student resources.
+- Public announcements.
+- Frequently asked questions.
+- Notification templates.
+- Help content.
+- Content categories.
+- Content revision information.
+
+MongoDB must not be used to store passwords, authentication secrets, confidential support-case descriptions, private staff notes or authoritative audit records.
+
+### 2.3 File Storage
+
+Uploaded files will be stored separately from the databases.
+
+SQLite will store metadata and references required to manage and retrieve files securely.
+
+Files must not be made publicly accessible by default. Access must be checked against the user's permissions and the associated support case.
+
+### 2.4 Caching and Availability
+
+The application will use a separate persistent caching mechanism for selected support-request information.
+
+The cache will:
+
+- Store a read-only snapshot of approved and authorised support-request information.
+- Refresh once per day after successful retrieval from the primary database.
+- Retain the last successful snapshot if a refresh fails.
+- Display the last successful refresh timestamp.
+- Remain subject to access controls and appropriate encryption.
+- Never overwrite authoritative SQLite records with cached data.
+
+The cache technology and storage mechanism will be selected during implementation based on deployment requirements.
+
+The cache is not a replacement for SQLite and will not initially support writing new or modified records while the primary database is unavailable.
+
+## 3. SQLite Database Schema
+
+The following tables are planned for the primary operational database.
+
+### 3.1 User and Profile Management
+
+#### `users`
+
+Stores the core account and authentication information for all system users.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| username | VARCHAR | Unique system username, if required |
+| email_ciphertext | BLOB | Encrypted email address |
+| email_nonce | BLOB | AES-GCM nonce used for encryption |
+| email_lookup_hash | VARCHAR | HMAC-SHA256 hash for email lookup and uniqueness |
+| email_key_version | VARCHAR | Identifies the encryption key version |
+| password_hash | VARCHAR | Argon2id password hash |
+| status | VARCHAR | Account status |
+| is_email_verified | BOOLEAN | Indicates whether registered email verification is complete |
+| created_at | DATETIME | Account creation timestamp |
+| updated_at | DATETIME | Last account update |
+| last_login_at | DATETIME | Last successful login |
+| password_changed_at | DATETIME | Last password change |
+
+Account status will use the following values:
+
+- `INVITED`
+- `ACTIVE`
+- `LOCKED`
+- `DISABLED`
+- `DEACTIVATED`
+
+The `email_lookup_hash` must be unique. The application must normalise email addresses consistently before generating the lookup hash.
+
+The raw email address must not be stored in plaintext.
+
+The `password_hash` field must contain only the Argon2id password hash, never the original password.
+
+#### `student_profiles`
+
+Stores student-specific profile information.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| student_reference | VARCHAR | University student reference, where applicable |
+| first_name | VARCHAR | Student first name |
+| last_name | VARCHAR | Student last name |
+| course | VARCHAR | Course or programme |
+| department | VARCHAR | Relevant academic department |
+| created_at | DATETIME | Profile creation timestamp |
+| updated_at | DATETIME | Last profile update |
+
+Each student profile must reference one user account.
+
+The student reference should be unique where it is provided and required by university policy.
+
+#### `staff_profiles`
+
+Stores staff-specific profile information.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| staff_reference | VARCHAR | University staff reference, where applicable |
+| first_name | VARCHAR | Staff first name |
+| last_name | VARCHAR | Staff last name |
+| department | VARCHAR | Staff department |
+| job_title | VARCHAR | Staff job title |
+| created_at | DATETIME | Profile creation timestamp |
+| updated_at | DATETIME | Last profile update |
+
+Each staff profile must reference one user account.
+
+### 3.2 Roles and Permissions
+
+#### `roles`
+
+Stores the available system roles.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| name | VARCHAR | Unique role name |
+| description | TEXT | Role description |
+| created_at | DATETIME | Creation timestamp |
+
+Initial roles:
 
 - Student
 - Staff
 - Admin
 - Superadmin
 
-Role assignments and permissions will be maintained through relational tables.
+#### `permissions`
 
-Superadmin will have system-wide administrative privileges, while access to confidential student case information will remain subject to appropriate authorisation and audit requirements.
+Stores individual system permissions.
 
-The application will prevent accidental removal or disabling of the last active Superadmin.
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| name | VARCHAR | Unique permission identifier |
+| description | TEXT | Permission description |
+| created_at | DATETIME | Creation timestamp |
 
-### 2.3 Password Storage
+Examples include:
 
-Passwords will never be stored in plaintext or reversibly encrypted.
+- View own profile.
+- Update own profile.
+- Create support request.
+- View assigned support requests.
+- Assign support requests.
+- Manage student accounts.
+- Manage staff accounts.
+- Manage roles and permissions.
+- View audit logs.
+- Manage system settings.
 
-The application will use Argon2id password hashing. SQLite will store only the resulting password hash and relevant password-security metadata.
+#### `user_roles`
 
-### 2.4 Sensitive Email Storage
+Links user accounts to their assigned roles.
 
-Email addresses will be encrypted before storage using AES-256-GCM.
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| role_id | INTEGER | Foreign key referencing roles.id |
+| assigned_by | INTEGER | User ID of the assigning administrator |
+| assigned_at | DATETIME | Role assignment timestamp |
 
-A separate HMAC-SHA256 lookup hash will be generated from the normalised email address to support equality and uniqueness checks.
+A unique constraint must prevent duplicate assignments of the same role to the same user.
 
-Encryption and HMAC keys will be separate and stored outside the database and source repository.
+The initial application may assign one primary role to each user. The relationship structure allows future support for multiple roles if required.
 
-Key versioning and controlled key rotation will be considered during implementation.
+#### `role_permissions`
 
-## 3. MongoDB – Document Database
+Links roles to their permitted actions.
 
-MongoDB will store suitable non-sensitive content that benefits from flexible document structures.
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| role_id | INTEGER | Foreign key referencing roles.id |
+| permission_id | INTEGER | Foreign key referencing permissions.id |
+| created_at | DATETIME | Permission assignment timestamp |
 
-### 3.1 Planned Collections
+A unique constraint must prevent duplicate role-permission assignments.
 
-| Collection | Purpose |
-|---|---|
-| knowledge_base | General support articles and guidance. |
-| resources | Student resources, university services and useful links. |
-| announcements | General announcements and publication information. |
-| faqs | Frequently asked questions and answers. |
-| notification_templates | Reusable email and in-app notification templates. |
-| help_content | Contextual guidance displayed throughout the application. |
-| content_categories | Categories, tags and content groupings. |
-| content_revisions | Previous versions of published content where required. |
+All permission checks must be performed on the server side.
 
-### 3.2 MongoDB Data Restrictions
+### 3.3 Invitation and Account Activation
 
-The following information will not be stored in MongoDB:
+#### `invitations`
 
-- Passwords and authentication credentials.
-- Confidential student support-case descriptions.
-- Private staff notes.
-- Sensitive student–staff communications.
-- MFA secrets and recovery credentials.
-- Authoritative audit records.
+Stores invitation information for newly created accounts.
 
-These records will remain within the protected operational database or an appropriately secured storage system.
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| token_hash | VARCHAR | Hash of the invitation token |
+| status | VARCHAR | Invitation status |
+| created_by | INTEGER | User ID of the administrator who created the invitation |
+| created_at | DATETIME | Invitation creation timestamp |
+| expires_at | DATETIME | Invitation expiry timestamp |
+| consumed_at | DATETIME | Timestamp when the invitation was successfully consumed |
+| invalidated_at | DATETIME | Timestamp when the invitation was invalidated |
 
-## 4. Persistent Caching and Data Availability
+The invitation token must be cryptographically secure, random and single-use.
 
-The system will include a persistent fallback mechanism for selected support-request information.
+Only its hash will be stored in the database.
 
-### 4.1 Caching Requirements
+The initial invitation validity period will be 24 hours.
 
-- SQLite remains the authoritative source.
-- The cache stores a snapshot of selected authorised support-request information.
-- The snapshot is refreshed once daily after a successful retrieval.
-- The last successful snapshot is retained if a refresh fails.
-- If SQLite becomes unavailable, authorised users may access the available cached information in read-only mode.
-- The application will display the last successful refresh timestamp.
-- Cached data must never overwrite newer live records.
+Possible invitation statuses include:
 
-### 4.2 Cache Security
+- `PENDING`
+- `CONSUMED`
+- `EXPIRED`
+- `INVALIDATED`
 
-Because cached information may contain confidential student data:
+A replacement invitation must invalidate the previous pending invitation.
 
-- Cached records must be protected through encryption and access controls.
-- Access must follow the user's authorised role and case permissions.
-- Cached information must not expose records to unauthorised users.
-- Retention and deletion rules must be defined.
-- Cache failure must not compromise the primary database.
+Invitation renewal limits must be enforced across both student self-service and administrative renewal routes.
 
-The cache technology and storage location will be selected during implementation after evaluating deployment requirements.
+#### `email_verification_otps`
 
-### 4.3 Cache Limitations
+Stores OTP verification records used during account activation.
 
-The cache is a fallback for viewing previously retrieved information. It is not a replacement for SQLite.
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| invitation_id | INTEGER | Foreign key referencing invitations.id |
+| otp_hash | VARCHAR | Hash of the six-digit OTP |
+| purpose | VARCHAR | Verification purpose |
+| attempts | INTEGER | Number of verification attempts |
+| resend_count | INTEGER | Number of OTP resends |
+| created_at | DATETIME | OTP generation timestamp |
+| expires_at | DATETIME | OTP expiry timestamp |
+| consumed_at | DATETIME | Successful verification timestamp |
+| invalidated_at | DATETIME | Timestamp when the OTP was invalidated |
 
-Creating or updating support cases during a database outage will require a separate durable write-queue design. The initial implementation will not treat cached data as writable operational data.
+Activation OTP requirements:
 
-## 5. Secure File Storage
+- Six-digit cryptographically secure OTP.
+- Five-minute validity.
+- Maximum five verification attempts per issued OTP.
+- Single-use verification.
+- A newly issued OTP invalidates the previous OTP.
+- Thirty-second resend cooldown.
+- Maximum three resends per activation attempt.
+- Rate limiting on OTP generation, resend and verification.
 
-Uploaded documents and images will be stored outside SQLite and MongoDB.
+Only the OTP hash will be stored. The raw OTP must never be written to application logs or audit records.
 
-SQLite will maintain associated metadata, including:
+This table is exclusively for account activation. Password-reset OTPs must use a separate table and verification process.
 
-- File identifier.
-- Related support-case identifier.
-- Uploading user.
-- Original filename.
-- Storage reference.
-- File size and detected file type.
-- Upload timestamp.
-- Access and retention information.
+#### `activation_authorisations`
 
-The storage mechanism must enforce authorised access, file validation and appropriate protection against unauthorised downloads.
+Stores short-lived authorisations generated after successful activation OTP verification.
 
-## 6. Database Separation and Responsibilities
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| invitation_id | INTEGER | Foreign key referencing invitations.id |
+| authorisation_hash | VARCHAR | Hash of the activation authorisation |
+| created_at | DATETIME | Authorisation creation timestamp |
+| expires_at | DATETIME | Authorisation expiry timestamp |
+| consumed_at | DATETIME | Timestamp when successfully used |
+| invalidated_at | DATETIME | Timestamp when invalidated |
 
-### SQLite
+The activation authorisation must:
 
-- User accounts and profiles.
-- Authentication and MFA records.
-- Roles and permissions.
-- Support cases and assignments.
-- Messages and confidential notes.
-- Case history and audit records.
-- Notification tracking.
-- Privacy and consent records.
-- Security settings.
+- Be generated using a cryptographically secure random value.
+- Be stored as a hash.
+- Be valid for a proposed 10 minutes.
+- Be single-use.
+- Be bound to the relevant account and invitation.
+- Be invalidated after successful password setup or expiry.
 
-### MongoDB
+It must be required before the password setup process can be completed.
 
-- Knowledge-base articles.
-- General student resources.
-- FAQs.
-- Announcements.
-- Notification templates.
-- Contextual help content.
-- Content categories and revisions.
+### 3.4 Authentication and Password Recovery
 
-### Separate Storage
+#### `login_attempts`
 
-- Uploaded files and attachments.
-- Persistent cached snapshots of selected support-request information.
+Stores login attempt information for account security and lockout enforcement.
 
-The service and repository layers will manage access to these storage components.
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Nullable foreign key referencing users.id |
+| identifier_hash | VARCHAR | Hash of the submitted login identifier where appropriate |
+| ip_address | VARCHAR | Source IP address where appropriate |
+| successful | BOOLEAN | Indicates whether authentication succeeded |
+| attempted_at | DATETIME | Attempt timestamp |
+| failure_reason | VARCHAR | Generalised failure category |
 
-## 7. Data Protection and Integrity
+This table supports consecutive failed-attempt tracking, rate limiting and security monitoring.
 
-The database design will follow these principles:
+Sensitive authentication details must not be stored unnecessarily.
 
-- Store only information required for the system's purpose.
-- Encrypt sensitive information at rest.
-- Hash passwords using a secure password-hashing algorithm.
-- Apply access controls to confidential records.
-- Maintain appropriate audit records.
-- Keep encryption keys outside databases and source control.
-- Use controlled database migrations for schema changes.
-- Maintain secure backups and test restoration.
-- Apply suitable data-retention and deletion requirements.
-- Prevent stale cached data from replacing authoritative records.
+#### `password_resets`
 
-## 8. Implementation Status
+Stores password-reset OTP verification and recovery information.
 
-### Implemented
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| otp_hash | VARCHAR | Hash of the password-reset OTP |
+| attempts | INTEGER | Number of verification attempts |
+| resend_count | INTEGER | Number of OTP resends |
+| created_at | DATETIME | OTP generation timestamp |
+| expires_at | DATETIME | OTP expiry timestamp |
+| consumed_at | DATETIME | Successful consumption timestamp |
+| invalidated_at | DATETIME | Timestamp when invalidated |
 
-- SQLite database URI configuration.
-- Flask-SQLAlchemy extension initialisation.
-- Application configuration for the database connection.
+Password-reset requirements:
 
-### Planned
+- OTP generated using a cryptographically secure random generator.
+- Five-minute validity.
+- OTP stored as a hash.
+- Single-use verification.
+- Limited verification attempts.
+- A newly issued OTP invalidates the previous OTP.
+- Resend cooldown and rate limiting.
+- No disclosure of whether an account exists.
 
-- SQLAlchemy database models and tables.
-- User, role and permission relationships.
-- Support-case relationships.
-- Authentication and MFA records.
-- Email encryption and lookup hashing.
-- MongoDB connection and collections.
-- Secure file storage.
-- Persistent caching and fallback functionality.
-- Database migrations.
-- Data integrity and recovery testing.
+Password-reset OTPs must never be accepted as account activation OTPs.
+
+Successful password reset must revoke existing authenticated sessions and trigger appropriate audit and notification events.
+
+#### `user_sessions`
+
+Stores server-side session information for authenticated users.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| session_id_hash | VARCHAR | Hash or secure representation of the session identifier |
+| created_at | DATETIME | Session creation timestamp |
+| last_activity_at | DATETIME | Last recorded activity |
+| expires_at | DATETIME | Session expiry timestamp |
+| revoked_at | DATETIME | Session revocation timestamp |
+| revocation_reason | VARCHAR | Reason for revocation |
+
+Session management will enforce:
+
+- Role-based idle timeouts.
+- Eight-hour proposed absolute session lifetime.
+- Maximum concurrent session limits.
+- Session revocation on logout and relevant security events.
+- Session revocation following password reset, account disabling, deactivation or privilege changes.
+
+The session storage implementation must be compatible with Flask-Session. The exact session identifier storage and hashing approach will be finalised during implementation.
+
+### 3.5 Multi-Factor Authentication
+
+#### `mfa_settings`
+
+Stores MFA configuration for individual users.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| method | VARCHAR | MFA method |
+| secret_encrypted | BLOB | Encrypted TOTP secret |
+| is_enabled | BOOLEAN | Indicates whether MFA is enabled |
+| enabled_at | DATETIME | MFA activation timestamp |
+| updated_at | DATETIME | Last configuration update |
+
+TOTP secrets must be encrypted at rest and must never be stored as plaintext.
+
+MFA will be mandatory for Staff, Admin and Superadmin accounts. Students may enable it voluntarily.
+
+#### `recovery_codes`
+
+Stores MFA recovery-code records.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| code_hash | VARCHAR | Hash of the recovery code |
+| created_at | DATETIME | Code generation timestamp |
+| used_at | DATETIME | Timestamp when used |
+
+Recovery codes must be securely generated, stored as hashes and invalidated after use.
+
+### 3.6 Support Case Management
+
+#### `support_cases`
+
+Stores student support requests.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| student_id | INTEGER | Foreign key referencing users.id |
+| category_id | INTEGER | Relevant support category reference |
+| subject | VARCHAR | Short case subject |
+| description | TEXT | Confidential support request description |
+| status | VARCHAR | Current case status |
+| priority | VARCHAR | Case priority |
+| created_at | DATETIME | Case creation timestamp |
+| updated_at | DATETIME | Last update timestamp |
+| closed_at | DATETIME | Case closure timestamp |
+
+Support-case descriptions are confidential operational data and must remain in SQLite.
+
+#### `case_assignments`
+
+Stores staff assignment information.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| case_id | INTEGER | Foreign key referencing support_cases.id |
+| staff_id | INTEGER | Foreign key referencing users.id |
+| assigned_by | INTEGER | User ID of the assigning person |
+| assigned_at | DATETIME | Assignment timestamp |
+| unassigned_at | DATETIME | Unassignment timestamp |
+
+Assignment history should be retained rather than overwritten without a record.
+
+#### `case_status_history`
+
+Maintains a history of support-case status changes.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| case_id | INTEGER | Foreign key referencing support_cases.id |
+| changed_by | INTEGER | User ID responsible for the change |
+| previous_status | VARCHAR | Previous case status |
+| new_status | VARCHAR | New case status |
+| reason | TEXT | Reason for the change, where required |
+| changed_at | DATETIME | Change timestamp |
+
+#### `case_messages`
+
+Stores communication associated with support cases.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| case_id | INTEGER | Foreign key referencing support_cases.id |
+| sender_id | INTEGER | Foreign key referencing users.id |
+| message | TEXT | Message content |
+| created_at | DATETIME | Message creation timestamp |
+| updated_at | DATETIME | Last edit timestamp |
+
+Messages must be accessible only to authorised users.
+
+#### `case_notes`
+
+Stores private internal notes associated with support cases.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| case_id | INTEGER | Foreign key referencing support_cases.id |
+| author_id | INTEGER | Foreign key referencing users.id |
+| note | TEXT | Confidential internal note |
+| created_at | DATETIME | Note creation timestamp |
+| updated_at | DATETIME | Last update timestamp |
+
+Private staff notes must not be visible to students unless an explicitly authorised feature is introduced.
+
+### 3.7 File Metadata
+
+#### `case_attachments`
+
+Stores metadata for files associated with support cases.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| case_id | INTEGER | Foreign key referencing support_cases.id |
+| uploaded_by | INTEGER | Foreign key referencing users.id |
+| original_filename | VARCHAR | Original filename |
+| stored_filename | VARCHAR | Internal storage filename or identifier |
+| storage_reference | VARCHAR | Secure storage location reference |
+| mime_type | VARCHAR | Detected file type |
+| file_size | INTEGER | File size in bytes |
+| uploaded_at | DATETIME | Upload timestamp |
+| deleted_at | DATETIME | Deletion timestamp, where applicable |
+
+Files must be stored outside the publicly accessible web directory.
+
+The application must validate file type, size and access permissions before accepting or serving an attachment.
+
+### 3.8 Audit Logging
+
+#### `audit_logs`
+
+Stores security-relevant and administrative activity.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| actor_user_id | INTEGER | User ID performing the action, nullable for system events |
+| actor_role | VARCHAR | Actor role at the time of the event |
+| action | VARCHAR | Action performed |
+| target_type | VARCHAR | Type of affected entity |
+| target_id | VARCHAR | Identifier of affected entity |
+| result | VARCHAR | Operation result |
+| reason | TEXT | Reason for sensitive actions, where applicable |
+| ip_address | VARCHAR | Source IP address where appropriate |
+| created_at | DATETIME | Event timestamp |
+| metadata | TEXT | Structured non-secret event details |
+
+Audit logs must not contain passwords, OTPs, raw invitation tokens, activation authorisations or other authentication secrets.
+
+Audit records should be append-only at the application level. Access to audit records must also be audited.
+
+### 3.9 Notifications
+
+#### `notifications`
+
+Stores application notification events.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| notification_type | VARCHAR | Type of notification |
+| title | VARCHAR | Notification title |
+| message | TEXT | Notification message |
+| related_entity_type | VARCHAR | Related entity type, where applicable |
+| related_entity_id | VARCHAR | Related entity identifier |
+| is_read | BOOLEAN | Indicates whether notification has been read |
+| created_at | DATETIME | Notification creation timestamp |
+| read_at | DATETIME | Timestamp when notification was read |
+
+#### `notification_deliveries`
+
+Tracks delivery attempts for email notifications.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| notification_id | INTEGER | Foreign key referencing notifications.id, where applicable |
+| recipient_reference | VARCHAR | Recipient identifier or protected email reference |
+| notification_type | VARCHAR | Delivery type |
+| delivery_status | VARCHAR | Current delivery status |
+| attempt_count | INTEGER | Number of delivery attempts |
+| last_attempt_at | DATETIME | Last delivery attempt |
+| delivered_at | DATETIME | Successful delivery timestamp |
+| failure_reason | TEXT | Generalised delivery failure information |
+
+Notification delivery records must not contain passwords, OTPs, invitation tokens or confidential case descriptions.
+
+Failed delivery attempts should be eligible for controlled retry processing.
+
+### 3.10 Privacy and Consent Records
+
+#### `privacy_acknowledgements`
+
+Records acknowledgement of the privacy notice during onboarding or other applicable processes.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| notice_version | VARCHAR | Version of the privacy notice |
+| acknowledged_at | DATETIME | Acknowledgement timestamp |
+| process_type | VARCHAR | Process during which acknowledgement occurred |
+
+#### `consent_records`
+
+Stores optional consent decisions separately from mandatory privacy notice acknowledgements.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| user_id | INTEGER | Foreign key referencing users.id |
+| consent_type | VARCHAR | Purpose of consent |
+| consent_given | BOOLEAN | Whether consent was given |
+| notice_version | VARCHAR | Relevant notice version |
+| recorded_at | DATETIME | Decision timestamp |
+| withdrawn_at | DATETIME | Withdrawal timestamp, where applicable |
+
+Acknowledgement of a privacy notice must not automatically be treated as GDPR consent.
+
+The lawful basis for each processing purpose must be determined through the university's data-protection requirements.
+
+### 3.11 System Settings
+
+#### `system_settings`
+
+Stores configurable application settings.
+
+| Field | Proposed type | Description |
+|---|---|---|
+| id | INTEGER | Primary key |
+| setting_key | VARCHAR | Unique setting identifier |
+| setting_value | TEXT | Setting value |
+| description | TEXT | Setting description |
+| updated_by | INTEGER | User ID of the person making the change |
+| updated_at | DATETIME | Last update timestamp |
+
+Sensitive secrets and encryption keys must not be stored in this table.
+
+Security-sensitive setting changes must be restricted and recorded in the audit log.
+
+## 4. MongoDB Collections
+
+MongoDB will be used for non-sensitive content and document-oriented information.
+
+### 4.1 `knowledge_base`
+
+Stores knowledge-base articles.
+
+Proposed fields:
+
+- `_id`
+- `title`
+- `slug`
+- `content`
+- `summary`
+- `category_id`
+- `tags`
+- `status`
+- `created_by`
+- `updated_by`
+- `created_at`
+- `updated_at`
+
+### 4.2 `resources`
+
+Stores general student resources.
+
+Proposed fields:
+
+- `_id`
+- `title`
+- `description`
+- `resource_type`
+- `content_reference`
+- `category_id`
+- `tags`
+- `status`
+- `created_at`
+- `updated_at`
+
+Resources must not contain confidential individual student support information.
+
+### 4.3 `announcements`
+
+Stores general announcements.
+
+Proposed fields:
+
+- `_id`
+- `title`
+- `content`
+- `audience`
+- `status`
+- `published_at`
+- `expires_at`
+- `created_by`
+- `updated_at`
+
+### 4.4 `faqs`
+
+Stores frequently asked questions.
+
+Proposed fields:
+
+- `_id`
+- `question`
+- `answer`
+- `category_id`
+- `tags`
+- `status`
+- `created_at`
+- `updated_at`
+
+### 4.5 `notification_templates`
+
+Stores reusable notification templates.
+
+Proposed fields:
+
+- `_id`
+- `template_name`
+- `subject`
+- `body`
+- `notification_type`
+- `status`
+- `created_at`
+- `updated_at`
+
+Templates must not contain actual passwords, OTPs, invitation tokens or confidential student information.
+
+### 4.6 `help_content`
+
+Stores general help and guidance content.
+
+Proposed fields:
+
+- `_id`
+- `title`
+- `content`
+- `content_type`
+- `category_id`
+- `status`
+- `created_at`
+- `updated_at`
+
+### 4.7 `content_categories`
+
+Stores categories used to organise non-sensitive content.
+
+Proposed fields:
+
+- `_id`
+- `name`
+- `description`
+- `content_type`
+- `created_at`
+- `updated_at`
+
+### 4.8 `content_revisions`
+
+Stores revision information for managed content.
+
+Proposed fields:
+
+- `_id`
+- `content_id`
+- `content_type`
+- `revision_number`
+- `changed_by`
+- `change_summary`
+- `created_at`
+
+MongoDB content access must still be controlled through application-level permissions.
+
+## 5. Database Relationships
+
+The main SQLite relationships are:
+
+- One user may have one student profile or one staff profile, depending on their account type.
+- One user may have one or more role assignments through `user_roles`.
+- One role may have multiple permissions through `role_permissions`.
+- One user may have multiple invitations over time, but only one valid pending invitation should be active at a time.
+- One invitation may have multiple OTP records over an activation attempt because OTPs can be resent.
+- One invitation may have one or more activation-authorisation records over its lifecycle, subject to invalidation and expiry.
+- One user may have multiple password-reset records over time.
+- One user may have multiple session records.
+- One user may have MFA settings and multiple recovery codes.
+- One student may create multiple support cases.
+- One support case may have multiple assignments over time.
+- One support case may have multiple status-history records.
+- One support case may have multiple messages, internal notes and attachments.
+- One user may generate multiple audit events.
+- One user may receive multiple notifications.
+- One notification may have associated delivery records.
+- One user may have multiple privacy acknowledgements and consent records.
+
+## 6. Data Integrity and Constraints
+
+The database design will apply appropriate constraints to maintain data consistency.
+
+Planned controls include:
+
+- Primary keys for all relational tables.
+- Foreign keys for relationships between records.
+- Unique constraints for email lookup hashes and role-permission assignments.
+- Unique constraints for other identifiers where required.
+- Non-null constraints for mandatory fields.
+- Appropriate status values and validation rules.
+- Timestamp fields for important lifecycle events.
+- Indexes for frequently searched and joined fields.
+- Controlled deletion and retention policies for confidential records.
+
+SQLite foreign-key enforcement must be enabled.
+
+The application must use database transactions for related changes that must succeed or fail together.
+
+For example, successful account activation should update the account status, consume the invitation and activation authorisation, record email verification and save the privacy acknowledgement as one coordinated operation.
+
+## 7. Indexing Strategy
+
+Indexes will be introduced based on query patterns and performance requirements.
+
+Initial candidates include:
+
+**SQLite:**
+
+- `users.email_lookup_hash`
+- `users.status`
+- `student_profiles.user_id`
+- `staff_profiles.user_id`
+- `roles.name`
+- `permissions.name`
+- `user_roles.user_id`
+- `user_roles.role_id`
+- `invitations.user_id`
+- `invitations.token_hash`
+- `email_verification_otps.user_id`
+- `activation_authorisations.user_id`
+- `password_resets.user_id`
+- `login_attempts.user_id`
+- `login_attempts.attempted_at`
+- `user_sessions.user_id`
+- `user_sessions.expires_at`
+- `support_cases.student_id`
+- `support_cases.status`
+- `case_assignments.case_id`
+- `case_assignments.staff_id`
+- `case_status_history.case_id`
+- `case_messages.case_id`
+- `case_notes.case_id`
+- `case_attachments.case_id`
+- `audit_logs.actor_user_id`
+- `audit_logs.created_at`
+- `notifications.user_id`
+- `notification_deliveries.delivery_status`
+
+MongoDB indexes will be selected based on actual content retrieval and search requirements.
+
+Indexes must be reviewed during implementation rather than created without considering their query and storage costs.
+
+## 8. Data Security and Protection
+
+The database design will support the following security controls:
+
+- Argon2id password hashing.
+- AES-256-GCM encryption for email addresses.
+- Separate HMAC-SHA256 lookup hashes for email searching.
+- Encryption of MFA secrets.
+- Hash-only storage of invitation tokens, OTPs, activation authorisations and recovery codes.
+- Server-side permission checks.
+- Restricted access to confidential support information.
+- Controlled file storage and retrieval.
+- Audit logging for security-relevant actions.
+- Protected database backups.
+- Secure management of encryption keys and application secrets.
+
+Encryption keys must be stored outside the databases and source repository.
+
+Database backups must receive protection appropriate to the sensitivity of the stored information.
+
+## 9. Database Migration and Maintenance
+
+Flask-Migrate and Alembic will be used to manage SQLite schema changes.
+
+Database schema changes must be version-controlled through migrations.
+
+Changes to existing tables should be introduced through migrations rather than manual alterations to an active database.
+
+Before applying migrations to important environments, appropriate backups must be available.
+
+MongoDB collection structures and indexes will be managed through controlled application setup and maintenance procedures.
+
+## 10. Data Retention and Deletion
+
+The system must follow the university's applicable data-retention and data-protection requirements.
+
+The implementation should define retention rules for:
+
+- Inactive and deactivated accounts.
+- Invitations and activation records.
+- Login attempts and security events.
+- Password-reset records.
+- Expired sessions.
+- Support cases and associated attachments.
+- Audit logs.
+- Notifications and delivery records.
+- Privacy acknowledgements and consent records.
+
+Expired authentication records should be removed or archived according to the approved retention policy.
+
+Audit records must not be deleted simply to hide previous actions. Any retention or deletion process must follow an authorised policy and preserve required accountability.
+
+## 11. Current Implementation Status
+
+The current project foundation includes:
+
+- Flask application factory.
+- SQLAlchemy extension initialisation.
+- SQLite database connection configuration.
+- Environment-based secret configuration.
+- Initial project and database documentation.
+
+The database tables, relationships, indexes, constraints and MongoDB collections described in this document are planned designs. They have not yet been fully implemented or tested.
+
+They will be introduced incrementally during the relevant development modules, with database migrations and automated tests added as appropriate.
