@@ -92,33 +92,38 @@ Stores the core account and authentication information for all system users.
 | Field | Proposed type | Description |
 |---|---|---|
 | id | INTEGER | Primary key |
-| username | VARCHAR | Unique system username, if required |
-| email_ciphertext | BLOB | Encrypted email address |
-| email_nonce | BLOB | AES-GCM nonce used for encryption |
-| email_lookup_hash | VARCHAR | HMAC-SHA256 hash for email lookup and uniqueness |
-| email_key_version | VARCHAR | Identifies the encryption key version |
-| password_hash | VARCHAR | Argon2id password hash |
-| status | VARCHAR | Account status |
-| is_email_verified | BOOLEAN | Indicates whether registered email verification is complete |
+| email_ciphertext | BLOB | AES-256-GCM encrypted email address |
+| email_nonce | BLOB | Nonce required for email decryption |
+| email_lookup_hash | VARCHAR(64) | HMAC-SHA256 hash used for email lookup and uniqueness |
+| email_key_version | VARCHAR(50) | Identifies the encryption key version |
+| password_hash | VARCHAR(255), NULL | Argon2id password hash; NULL until the user creates a password |
+| status | VARCHAR(20) | Account status: INVITED, ACTIVE, LOCKED, DISABLED or DEACTIVATED |
+| email_verified_at | DATETIME, NULL | Timestamp of successful email verification |
+| locked_until | DATETIME, NULL | Expiry timestamp for a temporary account lockout |
 | created_at | DATETIME | Account creation timestamp |
-| updated_at | DATETIME | Last account update |
-| last_login_at | DATETIME | Last successful login |
-| password_changed_at | DATETIME | Last password change |
+| updated_at | DATETIME | Last account modification timestamp |
+| last_login_at | DATETIME, NULL | Last successful login timestamp |
+| password_changed_at | DATETIME, NULL | Last password change timestamp |
 
-Account status will use the following values:
+**Constraints and security requirements:**
 
-- `INVITED`
-- `ACTIVE`
-- `LOCKED`
-- `DISABLED`
-- `DEACTIVATED`
+- `id` is the primary key.
+- `email_lookup_hash` must be unique and indexed to prevent duplicate accounts using the same normalised email address.
+- `email_ciphertext`, `email_nonce` and `email_key_version` are mandatory.
+- The raw email address must never be stored in plaintext.
+- The `password_hash` field must contain only an Argon2id password hash, never the original password.
+- `password_hash` is nullable because invited users do not create their password until completing account activation.
+- The `status` field must only accept the five approved account states: INVITED, ACTIVE, LOCKED, DISABLED and DEACTIVATED.
+- New accounts default to INVITED.
+- `email_verified_at` remains NULL until email verification is successfully completed.
+- `locked_until` remains NULL when no temporary login lockout is active.
+- All application timestamps must be handled consistently using UTC.
 
-The `email_lookup_hash` must be unique. The application must normalise email addresses consistently before generating the lookup hash.
+**Implementation note:**
 
-The raw email address must not be stored in plaintext.
+The initial SQLAlchemy User model has been implemented in `app/models/user.py`. Its field definitions, default account status, required encrypted-email fields, unique email lookup hash and account-status constraint are covered by automated unit tests.
 
-The `password_hash` field must contain only the Argon2id password hash, never the original password.
-
+The actual database table has not yet been created through a migration.
 #### `student_profiles`
 
 Stores student-specific profile information.
@@ -927,14 +932,20 @@ Audit records must not be deleted simply to hide previous actions. Any retention
 
 ## 11. Current Implementation Status
 
-The current project foundation includes:
+The current database and application foundation includes the following implemented components:
 
 - Flask application factory.
 - SQLAlchemy extension initialisation.
-- SQLite database connection configuration.
-- Environment-based secret configuration.
-- Initial project and database documentation.
+- SQLite database configuration.
+- Initial SQLAlchemy `User` model in `app/models/user.py`.
+- Encrypted-email field structure, including ciphertext, nonce and key version.
+- Unique email lookup hash with a database-level uniqueness constraint.
+- Account status field with the approved status values and `INVITED` as the default.
+- Support for invited accounts without an existing password hash.
+- Automated unit tests covering the initial `User` model constraints and default behaviour.
 
-The database tables, relationships, indexes, constraints and MongoDB collections described in this document are planned designs. They have not yet been fully implemented or tested.
+The initial `User` model has passed five dedicated automated unit tests. The complete project test suite has also passed eight tests, including the original application foundation tests.
 
-They will be introduced incrementally during the relevant development modules, with database migrations and automated tests added as appropriate.
+The implementation is still at an early stage. The actual database table has not yet been created through a database migration. The remaining database entities, relationships, indexes, constraints and MongoDB collections described in this document are planned designs and have not yet been fully implemented or tested.
+
+Further database components will be introduced incrementally during their relevant development modules. Database migrations, additional automated tests and verification of relationships and constraints will be added as implementation progresses.
