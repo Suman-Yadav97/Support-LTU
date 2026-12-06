@@ -932,20 +932,99 @@ Audit records must not be deleted simply to hide previous actions. Any retention
 
 ## 11. Current Implementation Status
 
-The current database and application foundation includes the following implemented components:
+The current database and application foundation includes the following implemented components.
+
+### 11.1 Application and Database Foundation
 
 - Flask application factory.
 - SQLAlchemy extension initialisation.
 - SQLite database configuration.
-- Initial SQLAlchemy `User` model in `app/models/user.py`.
-- Encrypted-email field structure, including ciphertext, nonce and key version.
+- Environment-based application secret configuration.
+- SQLAlchemy model registration through the `app.models` package.
+
+### 11.2 Implemented User Model
+
+The initial SQLAlchemy `User` model has been implemented in `app/models/user.py`.
+
+Implemented fields and constraints include:
+
+- Primary key for user identification.
+- Encrypted-email storage structure, including ciphertext, nonce and encryption key version.
 - Unique email lookup hash with a database-level uniqueness constraint.
-- Account status field with the approved status values and `INVITED` as the default.
-- Support for invited accounts without an existing password hash.
-- Automated unit tests covering the initial `User` model constraints and default behaviour.
+- Password hash field that permits `NULL` for invited accounts.
+- Account status field restricted to the approved values: `INVITED`, `ACTIVE`, `LOCKED`, `DISABLED` and `DEACTIVATED`.
+- `INVITED` as the default account status.
+- Email verification timestamp.
+- Account lockout expiry timestamp.
+- Account creation and modification timestamps.
+- Last successful login and password-change timestamps.
+- Safe model representation that does not expose email data.
 
-The initial `User` model has passed five dedicated automated unit tests. The complete project test suite has also passed eight tests, including the original application foundation tests.
+### 11.3 Implemented Role-Based Access Control Models
 
-The implementation is still at an early stage. The actual database table has not yet been created through a database migration. The remaining database entities, relationships, indexes, constraints and MongoDB collections described in this document are planned designs and have not yet been fully implemented or tested.
+The following four SQLAlchemy models have been implemented in `app/models/role.py`:
 
-Further database components will be introduced incrementally during their relevant development modules. Database migrations, additional automated tests and verification of relationships and constraints will be added as implementation progresses.
+- `Role`: Stores role names, descriptions and creation timestamps.
+- `Permission`: Stores permission identifiers, descriptions and creation timestamps.
+- `UserRole`: Associates users with assigned roles and records the assigning user and assignment timestamp.
+- `RolePermission`: Associates roles with their permitted actions.
+
+Implemented database constraints and relationships include:
+
+- Unique role names.
+- Unique permission names.
+- Unique user-role combinations to prevent duplicate role assignments.
+- Unique role-permission combinations to prevent duplicate permission assignments.
+- Foreign-key definitions connecting user-role assignments to users and roles.
+- Foreign-key definitions connecting role-permission assignments to roles and permissions.
+- Explicit relationship configuration for the user receiving a role and the user assigning it.
+- SQLAlchemy relationships between roles, users, permissions and their association models.
+
+The database structure supports multiple role assignments for a user, although the application's role assignment and authorisation workflows have not yet been implemented.
+
+### 11.4 SQLite Foreign-Key Enforcement
+
+SQLite foreign-key enforcement has been enabled through a SQLAlchemy engine connection event in `app/extensions.py`.
+
+The connection listener executes `PRAGMA foreign_keys=ON` whenever a SQLite connection is established.
+
+The setting was verified using SQLite's `PRAGMA foreign_keys` command, which returned `1`.
+
+Automated tests also verify that invalid references are rejected for:
+- A user-role assignment referencing a nonexistent user.
+- A role-permission assignment referencing a nonexistent permission.
+
+### 11.5 Automated Testing Status
+
+The following automated tests have been implemented and executed successfully:
+
+- Three application foundation tests.
+- Five User model tests.
+- Eight RBAC model tests.
+
+The latest complete regression execution passed all 16 tests.
+
+Detailed execution history and test outcomes are maintained in `documentation/TEST_EXECUTION_LOG.md`.
+
+### 11.6 Implementation Limitations and Remaining Work
+
+The current implementation establishes the initial SQLAlchemy models and their tested database constraints. It does not yet represent a complete operational database or an implemented access-control system.
+
+The following components remain to be implemented or verified:
+
+- Persistent database schema creation and version-controlled migrations.
+- Role and permission initialisation and controlled assignment workflows.
+- Server-side permission checking and route protection.
+- User-to-role and role-to-permission authorisation behaviour.
+- Remaining database entities and relationships described in this document.
+- MongoDB integration and document collections.
+- Actual AES-256-GCM email encryption and decryption.
+- HMAC-SHA256 email lookup generation and verification.
+- Argon2id password hashing and verification workflows.
+- Authentication, invitation, password-reset and session-management workflows.
+- Additional foreign-key and deletion-policy tests.
+- Integration and security testing.
+
+The model definitions have been tested using isolated in-memory SQLite databases. The successful `db.create_all()` verification confirmed that SQLAlchemy could create the five registered tables in that temporary database. It did not create or migrate the persistent project database.
+
+Further database components will be introduced incrementally during their relevant development modules. Implementation status will be updated as each component is developed and tested.
