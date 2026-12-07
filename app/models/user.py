@@ -1,3 +1,4 @@
+
 from flask_login import UserMixin
 from sqlalchemy import CheckConstraint, func
 
@@ -59,12 +60,15 @@ class User(UserMixin, db.Model):
         nullable=False,
         server_default=func.now(),
     )
+
+    # Track the most recent account modification automatically.
     updated_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
     )
+
     last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
     password_changed_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
@@ -74,5 +78,5 @@ class User(UserMixin, db.Model):
         return self.status == "ACTIVE"
 
     def __repr__(self):
-        """Avoid exposing email addresses or password information."""
+        """Avoid exposing unnecessary user information."""
         return f"<User id={self.id} status={self.status}>"
