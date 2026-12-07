@@ -1026,5 +1026,165 @@ The following components remain to be implemented or verified:
 - Integration and security testing.
 
 The model definitions have been tested using isolated in-memory SQLite databases. The successful `db.create_all()` verification confirmed that SQLAlchemy could create the five registered tables in that temporary database. It did not create or migrate the persistent project database.
+---
+
+# 12. Authentication and Security Implementation Update — 7 December 2026
+
+This section supplements the earlier database design and implementation records. It records the additional authentication and security functionality implemented during the authentication development milestone.
+
+Earlier sections describe the database design and implementation status at their respective development stages. Where an earlier status statement differs from this update, this dated update represents the more recent implementation status.
+
+## 12.1 User Model Updates
+
+The User model now includes a failed-login counter to support temporary account lockout.
+
+| Field | Data type | Purpose |
+|---|---|---|
+| `failed_login_attempts` | Integer | Records consecutive failed password attempts for an account |
+
+The field:
+
+- Defaults to `0`.
+- Must not contain a negative value.
+- Increments following an unsuccessful password verification.
+- Resets to `0` after successful authentication.
+- Is used to determine when the account reaches the temporary lockout threshold.
+
+A database check constraint enforces the non-negative value requirement.
+
+The existing `locked_until` field stores the temporary lockout expiry timestamp.
+
+## 12.2 Authentication and Account Status
+
+The authentication implementation uses the existing User model and its account status.
+
+The supported account statuses are:
+
+- `INVITED`
+- `ACTIVE`
+- `LOCKED`
+- `DISABLED`
+- `DEACTIVATED`
+
+Only accounts with `ACTIVE` status can authenticate.
+
+The login implementation:
+
+1. Normalises and validates the submitted university email address.
+2. Generates an HMAC lookup hash to locate the account.
+3. Verifies the submitted password against its stored Argon2id hash.
+4. Increments the failed-login counter after an unsuccessful password attempt.
+5. Locks the account after five consecutive failed attempts.
+6. Sets the temporary lockout duration to 15 minutes.
+7. Allows another login attempt after the temporary lockout expires.
+8. Resets the failed-login counter following successful authentication.
+9. Records the last successful login timestamp.
+
+Authentication failures use generic messages to avoid disclosing whether an account exists or is eligible to authenticate.
+
+## 12.3 Password Security
+
+Passwords are stored using Argon2id hashing.
+
+The database stores the password hash rather than the original password.
+
+The password security service provides:
+
+- Password hashing.
+- Password verification.
+- Password hash re-evaluation through a rehash-checking function.
+
+The initial Superadmin provisioning command also uses the password hashing service rather than storing plaintext credentials.
+
+## 12.4 Email Security
+
+The email security service provides:
+
+- Email normalisation and university-domain validation.
+- AES-256-GCM authenticated encryption.
+- Email decryption with authentication verification.
+- HMAC-SHA256 lookup hash generation.
+- Separate configuration for encryption and lookup keys.
+- Encryption key-version storage.
+
+Email addresses are encrypted before storage. The separate lookup hash supports account lookup without storing plaintext email addresses.
+
+Only the exact `@leedstrinity.ac.uk` domain is accepted after normalisation.
+
+## 12.5 Session Management
+
+The application uses Flask-Login and Flask-Session.
+
+The current configuration includes:
+
+- Server-side session storage through CacheLib filesystem storage.
+- HttpOnly session cookies.
+- SameSite=Lax cookie configuration.
+- Configurable Secure cookie behaviour.
+- A configured 30-minute session lifetime.
+- Session identifier regeneration after successful login.
+- Session clearing during logout.
+- Active-account validation through the Flask-Login user loader.
+
+The application does not use refresh tokens.
+
+Role-specific idle timeouts, absolute session lifetime enforcement and concurrent-session management remain future requirements.
+
+## 12.6 Security-Related Database and Application Components
+
+The authentication implementation uses the following components:
+
+| Component | Responsibility | Status |
+|---|---|---|
+| User model | Stores account and authentication information | Implemented |
+| Role model | Defines standard application roles | Implemented |
+| UserRole model | Associates users with roles | Implemented |
+| Password security service | Argon2id hashing and verification | Implemented |
+| Email security service | Email encryption and lookup hashing | Implemented |
+| Authentication routes | Login, logout and dashboard access | Implemented |
+| Failed-login counter | Tracks consecutive unsuccessful attempts | Implemented |
+| Temporary account lockout | Restricts authentication after repeated failures | Implemented |
+| Server-side sessions | Stores authenticated session state | Implemented |
+| Audit logging | Records security-relevant events | Planned |
+| Password-reset records | Supports secure account recovery | Planned |
+| Invitation records | Supports account invitation and activation | Planned |
+| MFA records | Supports TOTP and recovery codes | Planned |
+| Concurrent-session records | Supports role-based session limits | Planned |
+
+## 12.7 Current Database Implementation Limitations
+
+The current application uses SQLite through Flask-SQLAlchemy.
+
+The initial database schema is created through the Flask CLI database initialisation command. The application currently uses `db.create_all()` for initial table creation rather than a completed database migration workflow.
+
+The automated tests use an isolated testing database. A passing test suite does not establish that the persistent local database has been initialised or that every planned database component is operational.
+
+The following database-related work remains outstanding:
+
+- Complete invitation and activation data models.
+- Password-reset and OTP data models.
+- MFA and recovery-code data models.
+- Complete audit-log implementation.
+- Server-side concurrent-session tracking.
+- Database migration management.
+- Production backup and recovery procedures.
+- Integration with the planned MongoDB content services.
+
+## 12.8 Implementation Status Summary
+
+As of 7 December 2026, the following authentication-related database and application functionality has been implemented:
+
+- Initial User, Role and UserRole models.
+- Failed-login counter and temporary lockout support.
+- Argon2id password hashing.
+- AES-256-GCM email encryption.
+- HMAC-SHA256 email lookup hashing.
+- University email-domain validation.
+- Login and logout routes.
+- Active-account authentication checks.
+- Server-side session configuration.
+- Initial Superadmin provisioning through a CLI command.
+
+The remaining security and account-management features are recorded as planned rather than implemented.
 
 Further database components will be introduced incrementally during their relevant development modules. Implementation status will be updated as each component is developed and tested.

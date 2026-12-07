@@ -1,14 +1,34 @@
-
 import sqlite3
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from flask_sqlalchemy import SQLAlchemy
+from flask_login import LoginManager
+from flask_session import Session
+from flask_wtf.csrf import CSRFProtect
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 
 # Initialise Flask extensions without binding them
 # to a specific Flask application yet.
 db = SQLAlchemy()
+
+# Manage authenticated user sessions and login requirements.
+login_manager = LoginManager()
+
+# Provide server-side session management.
+server_session = Session()
+
+# Protect form submissions against Cross-Site Request Forgery (CSRF).
+csrf = CSRFProtect()
+
+# Apply request rate limits to protect authentication endpoints.
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[],
+    storage_uri="memory://",
+)
 
 
 @event.listens_for(Engine, "connect")

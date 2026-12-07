@@ -2,11 +2,18 @@
 
 ## 1. Purpose
 
-This document defines the security requirements and planned security controls for Support LTU, a Flask-based Student Support Management System.
+This document defines the security requirements, design decisions and implementation status of Support LTU, a Flask-based Student Support Management System developed for Leeds Trinity University.
 
-The system will handle user accounts, personal information, support requests and potentially confidential student information. Security must therefore be considered throughout the application rather than added as a separate feature.
+The system handles user accounts, personal information, support requests and potentially confidential student information. Security must therefore be considered throughout the application rather than added as a separate feature.
 
-This document records the agreed security design. Individual controls will be implemented and tested during the relevant development modules.
+This document records the agreed security design and distinguishes between:
+
+- **Implemented:** The functionality or configuration exists in the application.
+- **Implemented and tested:** The functionality exists and has corresponding automated test coverage.
+- **Planned:** The requirement has been agreed but has not yet been implemented.
+- **Partially implemented:** Some elements exist, but the complete requirement is not yet satisfied.
+
+A security control must not be considered complete merely because it has been documented. Each implemented feature should have appropriate testing evidence.
 
 ## 2. User Roles and Access Control
 
@@ -17,31 +24,59 @@ Support LTU will have four user roles:
 - **Admin:** Manage users, staff, student accounts and approved administrative functions.
 - **Superadmin:** Manage system-level configuration, roles, permissions and administrative operations.
 
-### Role-Based Access Control (RBAC)
+### 2.1 Role-Based Access Control (RBAC)
 
-The application will use Role-Based Access Control to determine which actions each user can perform.
+The application uses a Role-Based Access Control model to associate users with roles and determine the permissions they should receive.
 
-Access will follow the principle of least privilege. Users should receive only the permissions required for their responsibilities.
+Access must follow the principle of least privilege. Users should receive only the permissions required for their responsibilities.
 
-Permissions will be enforced on the server side, not only by hiding interface elements.
+Permissions must be enforced on the server side, not only by hiding interface elements.
 
-Superadmin will have the highest administrative privileges. However, access to confidential student case information should remain purpose-based, explicitly authorised and recorded in audit logs rather than automatically granted for every administrative task.
+Superadmin has the highest administrative privileges. However, access to confidential student case information should remain purpose-based, explicitly authorised and recorded in audit logs rather than automatically granted for every administrative task.
 
 The system must also prevent accidental removal or deactivation of the final active Superadmin account.
 
+**Implementation status:**
+
+- The initial Role and UserRole database models have been implemented.
+- The four standard roles are created through the database initialisation command.
+- The initial Superadmin can be provisioned through a restricted Flask CLI command.
+- Complete server-side permission enforcement across application routes remains planned.
+- Protection against removal of the final active Superadmin remains planned.
+
 ## 3. Authentication and Password Security
 
-### Password Storage
+### 3.1 Account Access Policy
+
+Public self-registration is not permitted.
+
+The intended account-provisioning process is:
+
+- Admin users create Student and Staff accounts and assign the appropriate role.
+- The initial Superadmin account is provisioned through a restricted setup process.
+- Newly created Student and Staff accounts are assigned the `INVITED` status.
+- An invited account cannot authenticate until its activation process is completed.
+- Account creation and role assignment must be recorded in the audit log.
+
+All user roles must use an email address belonging to the exact `@leedstrinity.ac.uk` domain. The comparison is case-insensitive after normalisation. External domains and lookalike domains must be rejected.
+
+### 3.2 Password Storage
 
 Passwords must never be stored as plaintext or reversibly encrypted values.
 
-The application will use Argon2id password hashing. Only the resulting password hash will be stored in the SQLite database.
+The application uses Argon2id password hashing. Only the resulting password hash is stored in the SQLite database.
 
-Administrators will not be able to view or retrieve users' original passwords.
+Administrators must not be able to view or retrieve users' original passwords.
 
-### Invitation and Account Activation
+Password hashing must use an appropriate work factor and support rehashing when the configured parameters change.
 
-#### 1. Account Creation
+The initial Superadmin provisioning command requires a password of at least 12 characters and requests the password through a hidden terminal prompt with confirmation.
+
+### 3.3 Invitation and Account Activation
+
+The following is the agreed design for account activation.
+
+#### 3.3.1 Account Creation
 
 - Public self-registration is not permitted.
 - Admin users can create Student and Staff accounts and assign the appropriate role.
@@ -50,7 +85,7 @@ Administrators will not be able to view or retrieve users' original passwords.
 - An invited account cannot authenticate until the activation process is completed.
 - Account creation and role assignment must be recorded in the audit log.
 
-#### 2. Invitation Generation
+#### 3.3.2 Invitation Generation
 
 - The system generates a cryptographically secure, random invitation token.
 - Only a secure hash of the invitation token is stored in SQLite.
@@ -60,7 +95,7 @@ Administrators will not be able to view or retrieve users' original passwords.
 - A replacement invitation immediately invalidates the previous invitation.
 - An expired invitation does not delete the account or change its `INVITED` status.
 
-#### 3. Invitation Renewal
+#### 3.3.3 Invitation Renewal
 
 Invitation renewal must be available through two routes.
 
@@ -82,7 +117,7 @@ Invitation renewal must be subject to a shared rate limit across student self-se
 
 An authorised administrative override may be permitted when necessary. Such overrides must require an appropriate reason and be recorded in the audit log.
 
-#### 4. Invitation Verification and Account Activation
+#### 3.3.4 Invitation Verification and Account Activation
 
 Account activation must follow this sequence:
 
@@ -109,7 +144,7 @@ The activation authorisation must:
 
 Password setup must not be accessible through an invitation link alone. Successful OTP verification and valid activation authorisation are required.
 
-#### 5. Invitation and Activation Error Handling
+#### 3.3.5 Invitation and Activation Error Handling
 
 The system must handle invitation states as follows:
 
@@ -122,7 +157,7 @@ The system must handle invitation states as follows:
 
 An expired invitation must not automatically redirect the user to password setup or authenticate the user.
 
-#### 6. Email OTP Verification During Activation
+#### 3.3.6 Email OTP Verification During Activation
 
 - OTPs must contain six digits and be generated using a cryptographically secure random generator.
 - Each OTP is valid for five minutes.
@@ -138,7 +173,7 @@ An expired invitation must not automatically redirect the user to password setup
 
 The initial OTP resend and verification limits must be configurable.
 
-#### 7. Separation of OTP Purposes
+#### 3.3.7 Separation of OTP Purposes
 
 Account activation OTPs and password-reset OTPs must be treated as separate security processes.
 
@@ -148,7 +183,7 @@ Account activation OTPs and password-reset OTPs must be treated as separate secu
 - An OTP issued for one purpose must never authorise another operation.
 - Activation and password-reset OTP records must be maintained separately.
 
-#### 8. Email Verification Security Considerations
+#### 3.3.8 Email Verification Security Considerations
 
 The invitation link and activation OTP are both delivered through the registered email address. They provide separate verification steps but do not constitute independent authentication factors.
 
@@ -158,25 +193,51 @@ The university must maintain an appropriate account-provisioning and identity-ve
 
 ## 4. Email Encryption and Key Management
 
-Email addresses will be encrypted at rest using AES-256-GCM authenticated encryption.
+Email addresses are encrypted at rest using AES-256-GCM authenticated encryption.
 
-Because encrypted values cannot be reliably compared directly when encryption uses random nonces, the system will also maintain a separate HMAC-SHA256 lookup hash of the normalised email address.
+Because encrypted values cannot be reliably compared directly when encryption uses random nonces, the system also maintains a separate HMAC-SHA256 lookup hash of the normalised email address.
 
-This will support account lookup and uniqueness checks without requiring plaintext email storage.
+This supports account lookup and uniqueness checks without requiring plaintext email storage.
 
 Encryption and HMAC keys must be separate.
 
-Keys will be kept outside the database and source control. Local development may use environment variables loaded through a `.env` file, which must remain excluded from Git.
+Keys must be kept outside the database and source control. Local development uses environment variables loaded through a `.env` file, which must remain excluded from Git.
 
 Production deployment should use an appropriate secrets-management solution.
 
-Key rotation and encryption-version management should be considered as part of the implementation.
+The encryption implementation records a key-version value with the encrypted email. Key rotation and support for multiple active encryption-key versions remain future requirements.
+
+### 4.1 Email Domain Validation
+
+The application validates email addresses before encryption or lookup-hash generation.
+
+The current validation requires:
+
+- A string input.
+- Exactly one `@` symbol.
+- A non-empty local part.
+- No whitespace.
+- The exact `leedstrinity.ac.uk` domain after lowercasing and trimming.
+
+Addresses using external domains, subdomains or lookalike domains are rejected.
+
+This is a basic application-level domain validation rule. It is not a complete RFC email-address validation implementation and does not independently prove mailbox ownership.
+
+### 4.2 Implementation Status
+
+- AES-256-GCM email encryption has been implemented.
+- Authenticated email decryption has been implemented.
+- Separate HMAC-SHA256 email lookup hashing has been implemented.
+- Base64 key decoding and 32-byte key-length validation have been implemented.
+- Email-domain validation has been implemented.
+- Automated tests for the security services and email-domain validation are included in the test suite.
+- Automated key rotation and multi-version key migration remain planned.
 
 ## 5. Multi-Factor Authentication (MFA)
 
 MFA will provide an additional authentication layer.
 
-The initial policy will be:
+The agreed initial policy is:
 
 - Students: Optional but encouraged.
 - Staff: Mandatory.
@@ -193,9 +254,11 @@ Sensitive account-security operations will require reauthentication where approp
 
 Enabling, disabling, resetting or recovering MFA must be recorded in the audit log and may trigger security notifications.
 
+**Implementation status:** MFA, TOTP enrolment, verification, recovery codes and enforcement by role remain planned and have not yet been implemented.
+
 ## 6. Failed Login Attempts and Account Lockout
 
-The initial account-lockout policy will be:
+The initial account-lockout policy is:
 
 - Lock an account after five consecutive failed login attempts.
 - Apply a temporary lockout of 15 minutes.
@@ -204,13 +267,35 @@ The initial account-lockout policy will be:
 
 Repeated lockouts may trigger progressively longer delays, subject to configurable limits.
 
-Login attempts will also be rate-limited using account identifiers and IP addresses.
+Login attempts must also be rate-limited using account identifiers and IP addresses.
 
 The login interface must not reveal whether an email address is registered in the system.
 
-Temporary login lockout will be separate from administrative account disabling. An administrator may disable an account where compromise or misuse is suspected.
+Temporary login lockout is separate from administrative account disabling. An administrator may disable an account where compromise or misuse is suspected.
 
 A disabled account must remain unable to authenticate until an authorised administrator re-enables it.
+
+### 6.1 Current Implementation
+
+The login route currently implements:
+
+- A maximum of five consecutive failed password attempts.
+- A 15-minute temporary account lockout.
+- Automatic release of an expired temporary lockout when the account attempts to log in again.
+- Resetting the failed-attempt counter after successful authentication.
+- Generic login error messages for unknown accounts, incorrect passwords and accounts that cannot authenticate.
+- Rejection of accounts that are not in the `ACTIVE` state.
+- A failed-login counter stored on the User record.
+
+The login endpoint currently has a limit of 10 requests per minute using the Flask-Limiter extension.
+
+### 6.2 Current Limitations
+
+The current rate limiter uses the remote IP address and an in-memory storage backend. It is not yet a combined per-account and per-IP rate-limiting implementation. In-memory rate-limit data is not shared between application workers and does not persist across process restarts.
+
+A persistent shared rate-limit backend, such as Redis, should be configured for production.
+
+The current failed-login counter is stored on the User record. A separate detailed login-attempt history and security-event audit trail remain planned.
 
 ## 7. Password Reset and Account Recovery
 
@@ -245,23 +330,25 @@ After a successful password reset:
 
 An administrative account disabling must not be automatically removed by a password reset.
 
+**Implementation status:** The password hashing service exists, but the complete forgot-password workflow, OTP generation and verification, session revocation after reset, audit events and notification process remain planned.
+
 ## 8. Session Management
 
 The initial system will not use refresh tokens.
 
-Server-side session management will be used to support session revocation and centralised control.
+Server-side session management is used to support session control and future session revocation.
 
-Session cookies will use appropriate security settings:
+Session cookies must use appropriate security settings:
 
-- HttpOnly
-- Secure in HTTPS deployments
-- SameSite protection
+- HttpOnly.
+- Secure in HTTPS deployments.
+- SameSite protection.
 
-CSRF protection will be enabled for relevant state-changing requests.
+CSRF protection must be enabled for relevant state-changing requests.
 
-Session identifiers will be regenerated after successful login and relevant privilege changes.
+Session identifiers must be regenerated after successful login and relevant privilege changes.
 
-### Proposed Session Timeouts
+### 8.1 Proposed Session Timeouts
 
 | User role | Idle timeout |
 |---|---:|
@@ -274,7 +361,7 @@ An absolute session lifetime of eight hours is proposed for all roles.
 
 These values should remain configurable and may be adjusted following security review.
 
-### Session Revocation
+### 8.2 Session Revocation
 
 Sessions must be revoked when:
 
@@ -288,6 +375,31 @@ Sessions must be revoked when:
 - Another relevant security-sensitive event occurs.
 
 Sensitive changes should require reauthentication where appropriate.
+
+### 8.3 Current Implementation
+
+The application currently uses Flask-Session with a CacheLib filesystem backend for server-side session storage.
+
+The following controls have been configured or implemented:
+
+- Server-side session storage.
+- HttpOnly session cookies.
+- SameSite=Lax cookie configuration.
+- Configurable Secure cookie behaviour, disabled for local development and intended to be enabled in HTTPS production deployment.
+- A configured 30-minute session lifetime.
+- Flask-Login authentication.
+- Session identifier regeneration after successful login.
+- Logout through Flask-Login followed by clearing session data.
+- A user loader that only loads accounts with `ACTIVE` status.
+- CSRF protection through Flask-WTF.
+
+### 8.4 Current Limitations
+
+The current session lifetime is a global 30-minute setting. Role-specific idle timeouts and the proposed eight-hour absolute session lifetime have not yet been implemented.
+
+Server-side session revocation across all active sessions, concurrent-session limits and session termination following password reset or account-security changes remain planned.
+
+The current filesystem session backend is suitable for local development. A production deployment must use appropriately secured and managed session storage.
 
 ## 9. Concurrent Session Control
 
@@ -308,73 +420,54 @@ For Admin and Superadmin, a new successful login will revoke the previous active
 
 Session revocation must be enforced by the server on subsequent authenticated requests.
 
-10. Audit Logging and Security Monitoring
+**Implementation status:** Concurrent-session tracking, role-based session limits, session-management screens and automatic revocation of older privileged sessions remain planned.
+
+## 10. Audit Logging and Security Monitoring
 
 Security-relevant actions will be recorded in the SQLite audit log.
 
 The audit record should contain, where applicable:
 
-Actor user ID.
-
-Actor role at the time of the action.
-
-Action performed.
-
-Target type and target ID.
-
-Timestamp.
-
-IP address where appropriate.
-
-Operation result.
-
-Reason for sensitive administrative actions.
+- Actor user ID.
+- Actor role at the time of the action.
+- Action performed.
+- Target type and target ID.
+- Timestamp.
+- IP address where appropriate.
+- Operation result.
+- Reason for sensitive administrative actions.
 
 Examples of events to record include:
 
-Successful and failed authentication events.
-
-Account creation and activation.
-
-Invitation generation and delivery outcome.
-
-Invitation expiry and invalidation.
-
-Student-requested invitation renewal.
-
-Administrator-requested invitation renewal and any authorised override.
-
-Invitation acceptance.
-
-OTP generation, resend and verification outcome.
-
-Failed activation attempts.
-
-Activation authorisation generation and consumption.
-
-Password creation during activation.
-
-Privacy notice acknowledgement.
-
-Password changes and resets.
-
-Account lockouts, disabling and reactivation.
-
-Role and permission changes.
-
-MFA configuration changes.
-
-Session revocation.
-
-Access to sensitive administrative functions.
-
-Important support-case access and modification events.
+- Successful and failed authentication events.
+- Account creation and activation.
+- Invitation generation and delivery outcome.
+- Invitation expiry and invalidation.
+- Student-requested invitation renewal.
+- Administrator-requested invitation renewal and any authorised override.
+- Invitation acceptance.
+- OTP generation, resend and verification outcome.
+- Failed activation attempts.
+- Activation authorisation generation and consumption.
+- Password creation during activation.
+- Privacy notice acknowledgement.
+- Password changes and resets.
+- Account lockouts, disabling and reactivation.
+- Role and permission changes.
+- MFA configuration changes.
+- Session revocation.
+- Access to sensitive administrative functions.
+- Important support-case access and modification events.
 
 Audit records must never contain raw passwords, invitation tokens, OTPs, activation authorisations or other authentication secrets.
 
 Audit records should be append-only at the application level. Access to audit records must itself be controlled and audited.
 
-11. Security Notifications
+**Implementation status:** The audit-log model and complete audit-recording workflow are not yet implemented. The current authentication implementation must not be described as having a complete audit trail.
+
+Application-level append-only behaviour does not, by itself, make records tamper-proof. Stronger protection would require additional controls, such as restricted database access, integrity verification and protected external backups or centralised logging.
+
+## 11. Security Notifications
 
 Audit logging and email notifications will be treated as separate functions.
 
@@ -382,27 +475,17 @@ Audit logs provide the authoritative record of system activity. Email notificati
 
 Security notifications may be generated for:
 
-New account creation.
-
-Account activation.
-
-Invitation delivery and relevant invitation events.
-
-Password changes or resets.
-
-Suspicious login activity.
-
-Account lockouts.
-
-Account disabling or reactivation.
-
-Role and permission changes.
-
-MFA changes.
-
-Privileged system-setting changes.
-
-Administrative actions affecting user accounts.
+- New account creation.
+- Account activation.
+- Invitation delivery and relevant invitation events.
+- Password changes or resets.
+- Suspicious login activity.
+- Account lockouts.
+- Account disabling or reactivation.
+- Role and permission changes.
+- MFA changes.
+- Privileged system-setting changes.
+- Administrative actions affecting user accounts.
 
 Notifications will be sent only to relevant recipients or designated security contacts.
 
@@ -410,37 +493,60 @@ Emails must not contain passwords, OTPs, invitation tokens, confidential support
 
 Notification delivery status and retry attempts will be tracked separately from the audit record.
 
-12. Application-Level Security Controls
+**Implementation status:** Automated security email notifications, delivery tracking and retry handling remain planned.
+
+## 12. Application-Level Security Controls
 
 The application will incorporate the following controls:
 
-CSRF protection for state-changing requests.
-
-Server-side input validation.
-
-Output escaping to reduce cross-site scripting (XSS) risks.
-
-Parameterised database operations through the ORM or safe database interfaces.
-
-Secure session-cookie configuration.
-
-Rate limiting for sensitive endpoints.
-
-Secure handling of uploaded files.
-
-Access control for confidential records.
-
-Protection against unauthorised direct-object access.
-
-Safe error handling without exposing secrets or internal implementation details.
-
-HTTPS in production.
-
-Secure handling of environment variables and cryptographic keys.
+- CSRF protection for state-changing requests.
+- Server-side input validation.
+- Output escaping to reduce cross-site scripting (XSS) risks.
+- Parameterised database operations through the ORM or safe database interfaces.
+- Secure session-cookie configuration.
+- Rate limiting for sensitive endpoints.
+- Secure handling of uploaded files.
+- Access control for confidential records.
+- Protection against unauthorised direct-object access.
+- Safe error handling without exposing secrets or internal implementation details.
+- HTTPS in production.
+- Secure handling of environment variables and cryptographic keys.
 
 File uploads will require validation of permitted file types and sizes. Files must not be made publicly accessible by default.
 
-13. Privacy and Data Protection
+### 12.1 Current Implementation
+
+The following application-level controls are currently configured or implemented:
+
+- Flask-WTF CSRF protection.
+- Flask-SQLAlchemy ORM for database operations.
+- Flask-Limiter for login-route rate limiting.
+- Environment-based secret configuration.
+- Server-side session storage.
+- HttpOnly and SameSite cookie configuration.
+- Argon2id password hashing.
+- AES-256-GCM email encryption.
+- HMAC-SHA256 email lookup hashing.
+- Exact university email-domain validation.
+- SQLite foreign-key enforcement.
+- Generic authentication failure messages.
+
+### 12.2 Remaining Security Work
+
+The following controls require further implementation or production configuration:
+
+- Complete server-side RBAC enforcement across protected routes.
+- Object-level authorisation for student records and support requests.
+- Secure file-upload validation and storage.
+- Persistent shared rate-limit storage.
+- Production HTTPS and secure cookie configuration.
+- Comprehensive security-event audit logging.
+- Role-specific session timeouts and concurrent-session controls.
+- MFA and recovery mechanisms.
+- Password-reset and invitation workflows.
+- Production secrets management and key rotation.
+
+## 13. Privacy and Data Protection
 
 Support LTU will handle personal and potentially sensitive student information.
 
@@ -454,40 +560,158 @@ Optional communications consent must be separate from acknowledgement of mandato
 
 The system must avoid collecting unnecessary personal information and should restrict access to confidential information according to role and purpose.
 
-14. Security Configuration and Deployment
+Confidential support-case information must be stored and accessed according to the agreed data architecture and authorisation rules. It must not be exposed through public resources, email notifications or unauthorised administrative interfaces.
+
+## 14. Security Configuration and Deployment
 
 Sensitive configuration values must not be committed to GitHub.
 
-The .env file must remain excluded from source control.
+The `.env` file must remain excluded from source control. The `.env.example` file may be committed only when it contains placeholders and no actual credentials or secrets.
 
 The application must not run in debug mode in production.
 
 Production deployment should use:
 
-HTTPS.
+- HTTPS.
+- Restricted database and file-storage access.
+- Appropriate backup protection.
+- Controlled administrative access.
+- Security monitoring and logging.
+- Regular dependency updates.
+- A documented recovery process.
+- A production-grade secrets-management solution.
+- Secure, persistent storage for server-side sessions and rate-limit data.
 
-Secure secret management.
+### 14.1 Current Development Configuration
 
-Restricted database and file-storage access.
+The current development configuration uses:
 
-Appropriate backup protection.
+- Environment variables for application and cryptographic secrets.
+- A local SQLite database.
+- Flask-Session with a CacheLib filesystem backend.
+- Local development cookie settings.
+- An in-memory Flask-Limiter storage backend.
 
-Controlled administrative access.
+The `.gitignore` file excludes the `.env` file, Python virtual environments, local database files, Python cache files and the local Flask session directory.
 
-Security monitoring and logging.
+Local development settings must not be treated as production deployment settings.
 
-Regular dependency updates.
+## 15. Implementation and Testing Status
 
-A documented recovery process.
+This section records the actual implementation status of the security controls as of **7 December 2026**.
 
-15. Implementation and Testing Status
+### 15.1 Implemented and Tested
 
-The security controls described in this document represent the agreed design and implementation requirements.
+| Security feature | Current status |
+|---|---|
+| Flask application factory | Implemented |
+| Environment-based application secret configuration | Implemented |
+| SQLite connection through Flask-SQLAlchemy | Implemented |
+| SQLite foreign-key enforcement | Implemented and tested |
+| Initial User database model | Implemented and tested |
+| Initial Role and UserRole models | Implemented and tested |
+| Four standard role definitions | Implemented through database initialisation command |
+| Initial Superadmin provisioning CLI command | Implemented |
+| University email-domain validation | Implemented and tested |
+| AES-256-GCM email encryption and decryption | Implemented; security-service tests included |
+| HMAC-SHA256 email lookup hashing | Implemented; security-service tests included |
+| Argon2id password hashing and verification | Implemented; security-service tests included |
+| Login and logout routes | Implemented and tested |
+| Active-account authentication check | Implemented |
+| Generic authentication error messages | Implemented |
+| Five-attempt account lockout | Implemented and tested |
+| Fifteen-minute temporary lockout | Implemented and tested |
+| Automatic handling of expired temporary lockout | Implemented and tested |
+| Failed-attempt counter reset after successful login | Implemented |
+| Server-side session configuration | Implemented |
+| Session identifier regeneration after login | Implemented |
+| Logout session clearing | Implemented and tested |
+| CSRF protection configuration | Implemented |
+| Login-route IP-based rate limiting | Implemented |
 
-At the current development stage, the project has an initial Flask application foundation, environment-based secret configuration and a configured SQLite connection.
+### 15.2 Partially Implemented
 
-The authentication, password hashing, email encryption, MFA, RBAC, session management, account lockout, audit logging and security notification features have not yet been implemented and tested.
+| Security feature | Remaining work |
+|---|---|
+| RBAC | Role and user-role models exist, but complete server-side permission enforcement remains outstanding |
+| Session management | Server-side sessions exist, but role-specific idle timeouts, absolute lifetime and comprehensive revocation remain outstanding |
+| Rate limiting | Login-route IP-based limiting exists, but persistent shared storage and combined account/IP controls remain outstanding |
+| Superadmin security | Initial provisioning exists, but MFA, full privileged-operation controls and final-Superadmin protection remain outstanding |
+| Email key management | Key version is recorded, but automated key rotation and multi-version migration remain outstanding |
 
-These controls will be introduced incrementally during the relevant development modules.
+### 15.3 Planned Features
 
-Each implemented security feature must have corresponding tests before it is considered complete.
+The following features have not yet been implemented as complete workflows:
+
+- Student and Staff invitation generation and renewal.
+- Invitation token validation and account activation.
+- Activation OTP generation and verification.
+- Activation authorisation.
+- Password-reset OTP and password-recovery workflow.
+- MFA enrolment, TOTP verification and recovery codes.
+- Complete audit logging and security monitoring.
+- Automated security email notifications.
+- Concurrent-session limits and management.
+- Role-specific session timeouts.
+- Complete server-side route and object-level authorisation.
+- Secure file-upload validation and storage.
+- Production deployment configuration.
+
+### 15.4 Automated Testing Evidence
+
+The authentication and security implementation has been tested through the project's automated pytest suite.
+
+The latest recorded full test execution on **7 December 2026** was:
+
+```text
+Command:
+python -m pytest -q
+
+Result:
+46 passed in 9.00s
+```
+
+The suite includes tests covering the implemented application foundation, database models, RBAC models, email-domain validation, security services and authentication routes.
+
+The authentication-route tests include:
+
+- Rejection of unauthenticated dashboard access.
+- Successful login by an active account.
+- Failed-password attempt tracking.
+- Account lockout after five failed attempts.
+- Login after an expired temporary lockout.
+- Logout and session termination.
+- Rejection of an invited account.
+
+The test suite uses a testing configuration and an isolated database. A passing test suite does not establish that all planned security requirements are complete or that production deployment has been security-assessed.
+
+### 15.5 Testing Limitations
+
+The following areas still require further testing:
+
+- Complete end-to-end invitation and account-activation workflows.
+- Password-reset and OTP security.
+- MFA enrolment, verification and recovery.
+- Full RBAC enforcement across all application routes.
+- Object-level authorisation and protection against insecure direct-object references.
+- Role-specific session expiry and concurrent-session enforcement.
+- Session revocation after password resets and account changes.
+- Persistent rate-limiting behaviour across application workers.
+- Audit-log completeness and access control.
+- Secure file-upload handling.
+- Production HTTPS and deployment configuration.
+- Database backup and recovery.
+- Integration with the planned MongoDB content services and external email delivery.
+
+### 15.6 Completion Criteria
+
+A security feature should only be marked as complete when:
+
+1. Its agreed requirements have been implemented.
+2. Its behaviour has been tested.
+3. Relevant failure and invalid-input scenarios have been considered.
+4. Security-sensitive data is handled appropriately.
+5. The implementation and test evidence are documented.
+6. Any remaining limitations are clearly recorded.
+
+The implementation status in this document must be updated as features are completed. Planned functionality must not be represented as implemented functionality in the project report or demonstration.

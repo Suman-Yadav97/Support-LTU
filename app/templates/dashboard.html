@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | Support LTU{% endblock %}
+
+{% block content %}
+<section class="dashboard-card">
+    <p class="eyebrow">SUPPORT LTU</p>
+    <h1>Welcome</h1>
+    <p>You are successfully signed in.</p>
+
+    <div class="account-information">
+        <h2>Account information</h2>
+        <p><strong>Account ID:</strong> {{ current_user.id }}</p>
+
+        <p><strong>Assigned role(s):</strong></p>
+
+        {% if role_names %}
+            <ul>
+                {% for role in role_names %}
+                    <li>{{ role }}</li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No role has been assigned.</p>
+        {% endif %}
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="secondary-button">Sign out</button>
+    </form>
+</section>
+{% endblock %}

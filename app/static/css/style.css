@@ -1,0 +1,202 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #f4f6fa;
+    color: #202b3c;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.page-container {
+    width: min(100% - 32px, 1080px);
+    margin: 0 auto;
+}
+
+.site-header {
+    min-height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #e1e6ee;
+}
+
+.brand {
+    color: #183b68;
+    font-size: 22px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.university-name {
+    color: #667085;
+    font-size: 14px;
+}
+
+.auth-card,
+.dashboard-card {
+    width: min(100%, 460px);
+    margin: 76px auto;
+    padding: 36px;
+    background: #ffffff;
+    border: 1px solid #e5e9f0;
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(25, 42, 70, 0.06);
+}
+
+.dashboard-card {
+    width: min(100%, 620px);
+}
+
+.eyebrow {
+    color: #315b91;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+}
+
+.auth-heading h1,
+.dashboard-card h1 {
+    margin: 12px 0;
+    color: #183b68;
+    font-size: 27px;
+}
+
+.auth-heading > p:last-child,
+.dashboard-card > p {
+    color: #667085;
+    line-height: 1.6;
+}
+
+.form-group {
+    margin-top: 24px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.form-group input {
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 12px;
+    border: 1px solid #cbd3df;
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+.form-group input:focus {
+    outline: 2px solid #9bbce7;
+    border-color: #315b91;
+}
+
+.form-group small {
+    display: block;
+    margin-top: 7px;
+    color: #667085;
+}
+
+.password-wrapper {
+    display: flex;
+    gap: 8px;
+}
+
+.password-wrapper input {
+    flex: 1;
+    min-width: 0;
+}
+
+.password-toggle {
+    padding: 0 12px;
+    border: 1px solid #cbd3df;
+    border-radius: 6px;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.primary-button,
+.secondary-button {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 28px;
+    border: 0;
+    border-radius: 6px;
+    background: #183b68;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.primary-button:hover,
+.secondary-button:hover {
+    background: #244e82;
+}
+
+.account-information {
+    margin: 28px 0;
+    padding: 20px;
+    background: #f7f9fc;
+    border-radius: 8px;
+}
+
+.account-information h2 {
+    font-size: 17px;
+}
+
+.account-information li {
+    margin: 8px 0;
+}
+
+.messages {
+    width: min(100%, 460px);
+    margin: 20px auto 0;
+}
+
+.message {
+    padding: 12px 14px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.message-error {
+    background: #fff0f0;
+    color: #9f2525;
+}
+
+.message-success {
+    background: #edf8f0;
+    color: #236b38;
+}
+
+.message-info {
+    background: #edf4ff;
+    color: #244e82;
+}
+
+.site-footer {
+    padding: 24px 0;
+    color: #8a94a4;
+    font-size: 12px;
+    text-align: center;
+}
+
+@media (max-width: 520px) {
+    .site-header {
+        align-items: flex-start;
+        flex-direction: column;
+        justify-content: center;
+        gap: 5px;
+    }
+
+    .auth-card,
+    .dashboard-card {
+        margin: 36px auto;
+        padding: 24px;
+    }
+}

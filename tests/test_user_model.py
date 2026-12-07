@@ -119,3 +119,52 @@ def test_email_lookup_hash_must_be_unique(app):
             db.session.commit()
 
         db.session.rollback()
+
+def test_user_mixin_recognises_active_account(app):
+    """An ACTIVE account should be recognised by Flask-Login."""
+    with app.app_context():
+        user = User(
+            email_ciphertext=b"encrypted-email",
+            email_nonce=b"123456789012",
+            email_key_version="v1",
+            email_lookup_hash="f" * 64,
+            status="ACTIVE",
+        )
+
+        assert user.is_authenticated is True
+        assert user.is_active is True
+        #assert user.get_id() is None
+
+
+def test_non_active_account_is_not_active(app):
+    """An invited account must not be treated as active."""
+    with app.app_context():
+        user = User(
+            email_ciphertext=b"encrypted-email",
+            email_nonce=b"123456789012",
+            email_key_version="v1",
+            email_lookup_hash="g" * 64,
+            status="INVITED",
+        )
+
+        assert user.is_active is False
+
+
+def test_user_loader_rejects_non_active_accounts(app):
+    """Existing sessions must not reload non-active accounts."""
+    from app import load_user
+
+    with app.app_context():
+        user = User(
+            email_ciphertext=b"encrypted-email",
+            email_nonce=b"123456789012",
+            email_key_version="v1",
+            email_lookup_hash="h" * 64,
+            status="DISABLED",
+        )
+
+        db.session.add(user)
+        db.session.commit()
+
+        assert load_user(str(user.id)) is None
+        assert load_user("invalid-id") is None

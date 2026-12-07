@@ -228,3 +228,175 @@ Each new record should preserve:
 - Corrections applied.
 - Retest and regression results.
 - Known limitations and untested functionality.
+---
+
+# 10. Authentication and Security Regression Testing — 7 December 2026
+
+## 10.1 Purpose
+
+This testing milestone verifies the authentication and security functionality implemented in the Support LTU application.
+
+The test execution covers the existing application foundation, database models, RBAC models, email security services, password security services, email-domain validation and authentication routes.
+
+Earlier testing records remain unchanged. This section records the latest regression result and additional authentication testing evidence.
+
+## 10.2 Test Environment
+
+| Item | Details |
+|---|---|
+| Project | Support LTU |
+| Operating system | Windows |
+| Python version | Python 3.12.0 |
+| Test framework | pytest 9.2.0 |
+| Application framework | Flask 3.1.3 |
+| Database | Isolated SQLite testing database |
+| Execution date | 7 December 2026 |
+| Command | `python -m pytest -q` |
+
+The test suite uses a testing configuration with an isolated database and test-specific security configuration.
+
+## 10.3 Authentication Test Coverage
+
+The authentication route tests cover the following scenarios:
+
+| Test scenario | Expected behaviour |
+|---|---|
+| Access dashboard without authentication | Redirect to login |
+| Login using valid active account credentials | Authentication succeeds |
+| Submit an incorrect password | Failed-login counter increases |
+| Submit five consecutive incorrect passwords | Account enters temporary lockout |
+| Attempt login during active lockout | Authentication is rejected |
+| Login after lockout expiry with valid credentials | Authentication succeeds |
+| Logout from an authenticated session | Authentication session is terminated |
+| Attempt login using an invited account | Authentication is rejected |
+
+The tests also exercise the application's authentication flow and session handling.
+
+## 10.4 Security Service and Validation Coverage
+
+The overall regression suite includes the security-service and email-domain test modules.
+
+The implemented security services include:
+
+- Argon2id password hashing and verification.
+- AES-256-GCM email encryption and decryption.
+- HMAC-SHA256 email lookup hashing.
+- University email-domain validation.
+- Rejection of invalid email-domain inputs.
+
+The earlier test records remain the source of detailed evidence for the individual development stages.
+
+## 10.5 Latest Full Regression Execution
+
+**Execution date:** 7 December 2026
+
+**Command executed:**
+
+```powershell
+python -m pytest -q
+```
+
+**Actual terminal result:**
+
+```text
+..............................................                           [100%]
+46 passed in 9.00s
+```
+
+**Result: 46 tests passed.**
+
+The full automated regression suite completed successfully with 46 passing tests in 9.00 seconds.
+
+No failing tests were reported in this execution.
+
+## 10.6 Test Collection Issue and Correction
+
+During preparation of the authentication route tests, an initial test-file version produced a collection error:
+
+```text
+NameError: name 'locked_until' is not defined
+```
+
+The cause was an incorrectly placed timezone-related statement outside the relevant test function.
+
+The test file was corrected by moving the lockout timestamp setup into the appropriate test scope and handling SQLite datetime values consistently.
+
+The corrected test suite subsequently completed successfully.
+
+This was a test-code collection issue rather than a confirmed application runtime defect.
+
+The original failure is retained here as part of the development and testing history.
+
+## 10.7 Regression Result Summary
+
+| Area | Latest recorded result |
+|---|---|
+| Application foundation | Included in full regression |
+| User model | Included in full regression |
+| RBAC models | Included in full regression |
+| Email-domain validation | Included in full regression |
+| Security services | Included in full regression |
+| Authentication routes | Included in full regression |
+| Full regression suite | 46 passed |
+
+The total above represents the complete pytest execution. Individual test counts by module are not stated here because the recorded terminal output provides the overall total.
+
+## 10.8 Remaining Testing Requirements
+
+The following functionality still requires implementation and corresponding tests:
+
+1. Student and Staff invitation generation and renewal.
+2. Invitation token validation and account activation.
+3. Activation OTP generation, verification and expiry.
+4. Password-reset OTP and password recovery.
+5. MFA enrolment, TOTP verification and recovery codes.
+6. Complete server-side RBAC enforcement.
+7. Object-level authorisation for student and support-request records.
+8. Role-specific session timeout enforcement.
+9. Concurrent-session limits and revocation.
+10. Session revocation following password resets and account changes.
+11. Audit-log creation, access control and completeness.
+12. Security notification delivery and failure handling.
+13. Secure file-upload validation and access restrictions.
+14. Production configuration and deployment security.
+
+These requirements must not be recorded as passing tests until their corresponding functionality has been implemented and tested.
+
+## 10.9 Testing Evidence and Integrity
+
+The project maintains its earlier test execution records, including initial failures, corrections and successful retests.
+
+The latest result is recorded using the actual terminal output from the 7 December 2026 execution.
+
+No test results have been fabricated or inferred from planned functionality.
+
+Future test records should include:
+
+- Execution date.
+- Test environment.
+- Command or test procedure.
+- Actual result.
+- Expected result.
+- Defects identified.
+- Corrective action.
+- Retest outcome.
+### 10.10 Latest Regression Retest — 7 December 2026
+
+Following the documentation updates, the full automated regression suite was executed again.
+
+**Command:**
+```powershell
+python -m pytest -q
+```
+
+**Actual result:**
+```text
+.............................................. [100%]
+46 passed in 12.84s
+```
+
+**Outcome:** All 46 tests passed. No regression failures were reported.
+
+This execution confirms that the documentation updates did not coincide with any failing automated tests. The previous 46-test execution record remains preserved.
+
+This preserves a traceable testing history for the project report and demonstration.
