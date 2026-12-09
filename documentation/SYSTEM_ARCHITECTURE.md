@@ -693,4 +693,20 @@ Persistent fallback caching.
 
 Production deployment infrastructure.
 
+## Database Migration Management
+
+Flask-Migrate, built on Alembic, is integrated into the Flask
+application factory.
+
+The migration extension is initialised using the shared SQLAlchemy
+database instance.
+
+Database schema changes are generated as migration scripts and
+stored in the repository under `migrations/versions/`.
+
+This provides version-controlled schema evolution and allows
+database changes to be reviewed before application.
+
+The initial database migration was successfully generated and
+applied on 9 December 2026.
 The architecture will be refined as implementation and testing reveal additional requirements. Any changes must be reflected in the relevant project documentation.

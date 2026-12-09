@@ -397,6 +397,33 @@ python -m pytest -q
 
 **Outcome:** All 46 tests passed. No regression failures were reported.
 
+## 9 December 2026 — Database Migration Verification
+
+### Migration setup
+- Flask-Migrate and Alembic initialised successfully.
+- Initial migration generated: `e47958a1894f`.
+- Five application tables detected in the initial migration.
+- Migration successfully applied to SQLite.
+- Migration revision verified as `e47958a1894f (head)`.
+
+### Database verification
+- Verified all five application tables.
+- Verified the `alembic_version` table.
+- Verified the four standard roles were created.
+- No migration errors reported.
+
+### Regression testing
+
+Command:
+
+`python -m pytest -q`
+
+Result:
+
+`46 passed in 9.61s`
+
+Status: PASS
+
 This execution confirms that the documentation updates did not coincide with any failing automated tests. The previous 46-test execution record remains preserved.
 
 This preserves a traceable testing history for the project report and demonstration.

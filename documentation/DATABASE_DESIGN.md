@@ -1187,4 +1187,43 @@ As of 7 December 2026, the following authentication-related database and applica
 
 The remaining security and account-management features are recorded as planned rather than implemented.
 
+
+## Database Migration Implementation — 9 December 2026
+
+Flask-Migrate and Alembic have been integrated to manage database
+schema changes through version-controlled migrations.
+
+The initial migration revision is:
+
+- Revision: `e47958a1894f`
+- Description: Initial database schema
+- Database: SQLite
+
+The initial migration creates the following tables:
+
+- `users`
+- `roles`
+- `permissions`
+- `user_roles`
+- `role_permissions`
+
+The `alembic_version` table tracks the currently applied migration.
+
+The initial migration includes primary keys, foreign keys, unique
+constraints, indexes and user account validation constraints.
+
+The migration was successfully applied and verified using
+`flask db current` and direct SQLite schema inspection.
+
+The four standard roles were also successfully initialised:
+
+- Student
+- Staff
+- Admin
+- Superadmin
+
+Database migration verification:
+- Migration revision: `e47958a1894f (head)`
+- All six expected tables present.
+- No existing application tables were overwritten.
 Further database components will be introduced incrementally during their relevant development modules. Implementation status will be updated as each component is developed and tested.

@@ -9,6 +9,7 @@ from app.extensions import (
     db,
     limiter,
     login_manager,
+    migrate,
     server_session,
 )
 from app.models import Role, User, UserRole
@@ -39,6 +40,7 @@ def create_app():
     db.init_app(app)
 
     server_session.init_app(app)
+    migrate.init_app(app, db)
 
     login_manager.session_protection = "strong"
     login_manager.login_view = "auth.login"

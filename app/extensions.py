@@ -8,6 +8,7 @@ from flask_session import Session
 from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from flask_migrate import Migrate
 
 
 # Initialise Flask extensions without binding them
@@ -29,6 +30,9 @@ limiter = Limiter(
     default_limits=[],
     storage_uri="memory://",
 )
+
+# Manage version-controlled database schema migrations.
+migrate = Migrate()
 
 
 @event.listens_for(Engine, "connect")
