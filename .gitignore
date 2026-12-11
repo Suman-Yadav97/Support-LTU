@@ -28,3 +28,12 @@ instance/*.sqlite3
 htmlcov/
 # Server-side Flask session files
 instance/flask_session/
+
+# Local application data, databases and server-side sessions
+instance/
+
+# Local migration backups
+*.backup
+
+# Temporary project source exports
+invitation_implementation_source.txt

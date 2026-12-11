@@ -16,17 +16,23 @@ from app.services.password_security import hash_password
 
 @pytest.fixture
 def app():
-    """Create an isolated application and database for each test."""
-    application = create_app()
+    """Create an isolated application and in-memory database for each test."""
+    test_config = {
+        "TESTING": True,
+        "WTF_CSRF_ENABLED": False,
+        "SECRET_KEY": "test-secret-key",
+        "SQLALCHEMY_DATABASE_URI": "sqlite://",
+        "EMAIL_ENCRYPTION_KEY": base64.b64encode(
+            b"E" * 32
+        ).decode("utf-8"),
+        "EMAIL_LOOKUP_HMAC_KEY": base64.b64encode(
+            b"H" * 32
+        ).decode("utf-8"),
+        "EMAIL_ENCRYPTION_KEY_VERSION": "v1",
+    }
 
-    application.config.update(
-        TESTING=True,
-        WTF_CSRF_ENABLED=False,
-        SQLALCHEMY_DATABASE_URI="sqlite://",
-        EMAIL_ENCRYPTION_KEY=base64.b64encode(b"E" * 32).decode("utf-8"),
-        EMAIL_LOOKUP_HMAC_KEY=base64.b64encode(b"H" * 32).decode("utf-8"),
-        EMAIL_ENCRYPTION_KEY_VERSION="v1",
-    )
+    # The test configuration must be applied before db.init_app().
+    application = create_app(test_config)
 
     with application.app_context():
         db.create_all()
@@ -43,6 +49,7 @@ def app():
     with application.app_context():
         db.session.remove()
         db.drop_all()
+        db.session.remove()
 
 
 @pytest.fixture

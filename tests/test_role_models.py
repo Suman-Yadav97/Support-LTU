@@ -12,18 +12,23 @@ def app():
     """
     Provide an isolated application and in-memory database.
 
-    Each test receives a clean database so that test records cannot
-    affect the actual project database or other test executions.
+    Test configuration is passed into the application factory before
+    Flask-SQLAlchemy initialises its engine. This prevents tests from
+    accidentally creating or deleting tables in the development database.
     """
-    test_app = create_app()
-    test_app.config.update(
-        TESTING=True,
-        SQLALCHEMY_DATABASE_URI="sqlite:///:memory:",
-    )
+    test_config = {
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+    }
+
+    test_app = create_app(test_config)
 
     with test_app.app_context():
         db.create_all()
+
         yield test_app
+
+        # Remove the scoped session before dropping the test schema.
         db.session.remove()
         db.drop_all()
 

@@ -1,9 +1,17 @@
+
 # Export all database models from one package.
-# This ensures SQLAlchemy can discover their tables and relationships
-# when the application initialises its database metadata.
+# Importing them here ensures SQLAlchemy registers their tables
+# with the application's metadata before database migrations run.
 
 from app.models.user import User
 from app.models.role import Role, Permission, UserRole, RolePermission
+from app.models.invitation import (
+    Invitation,
+    EmailVerificationOTP,
+    ActivationAuthorisation,
+)
+from app.models.audit_log import AuditLog
+
 
 __all__ = [
     "User",
@@ -11,4 +19,8 @@ __all__ = [
     "Permission",
     "UserRole",
     "RolePermission",
+    "Invitation",
+    "EmailVerificationOTP",
+    "ActivationAuthorisation",
+    "AuditLog",
 ]

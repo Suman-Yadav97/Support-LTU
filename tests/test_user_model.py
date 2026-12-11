@@ -2,7 +2,7 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app import create_app
+from app import create_app, load_user
 from app.extensions import db
 from app.models import User
 
@@ -12,18 +12,21 @@ def app():
     """
     Provide an isolated application and in-memory database for each test.
 
-    This prevents unit tests from modifying the project's actual
-    SQLite database or depending on data left by other tests.
+    Configure the test database before extension initialisation so
+    test setup and teardown cannot modify the development database.
     """
-    test_app = create_app()
-    test_app.config.update(
-        TESTING=True,
-        SQLALCHEMY_DATABASE_URI="sqlite:///:memory:",
-    )
+    test_config = {
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+    }
+
+    test_app = create_app(test_config)
 
     with test_app.app_context():
         db.create_all()
         yield test_app
+
+        # Remove the session before dropping the isolated test schema.
         db.session.remove()
         db.drop_all()
 
@@ -120,6 +123,7 @@ def test_email_lookup_hash_must_be_unique(app):
 
         db.session.rollback()
 
+
 def test_user_mixin_recognises_active_account(app):
     """An ACTIVE account should be recognised by Flask-Login."""
     with app.app_context():
@@ -133,7 +137,6 @@ def test_user_mixin_recognises_active_account(app):
 
         assert user.is_authenticated is True
         assert user.is_active is True
-        #assert user.get_id() is None
 
 
 def test_non_active_account_is_not_active(app):
@@ -152,8 +155,6 @@ def test_non_active_account_is_not_active(app):
 
 def test_user_loader_rejects_non_active_accounts(app):
     """Existing sessions must not reload non-active accounts."""
-    from app import load_user
-
     with app.app_context():
         user = User(
             email_ciphertext=b"encrypted-email",

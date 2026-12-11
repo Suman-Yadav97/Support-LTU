@@ -1,3 +1,4 @@
+
 import click
 
 from datetime import datetime, timezone
@@ -29,10 +30,20 @@ def load_user(user_id):
     return user
 
 
-def create_app():
-    """Create and configure the Support LTU Flask application."""
+def create_app(test_config=None):
+    """
+    Create and configure the Support LTU Flask application.
+
+    Optional test_config allows tests to configure an isolated database
+    before Flask extensions initialise and create their database engines.
+    """
     app = Flask(__name__)
     app.config.from_object("config.Config")
+
+    # Apply overrides before initialising extensions. This is essential
+    # for tests that use an isolated in-memory SQLite database.
+    if test_config is not None:
+        app.config.update(test_config)
 
     if not app.config.get("SECRET_KEY"):
         raise RuntimeError("SECRET_KEY is missing. Check your .env file.")
@@ -92,7 +103,10 @@ def create_app():
             generate_email_lookup_hash,
             normalise_email,
         )
-        from app.services.password_security import hash_password
+        from app.services.password_security import (
+            hash_password,
+            validate_password,
+        )
 
         # Prevent this initial-provisioning command from creating
         # additional Superadmin accounts.
@@ -140,13 +154,18 @@ def create_app():
             confirmation_prompt=True,
         )
 
-        if len(password) < 12:
+        # Apply the shared password policy used by account activation.
+        if not validate_password(password):
             raise click.ClickException(
-                "The Superadmin password must contain at least 12 characters."
+                "Password must be 7–20 characters and contain at least "
+                "one uppercase letter, one lowercase letter, one digit "
+                "and one special character. Spaces are not allowed."
             )
 
         try:
             ciphertext, nonce, key_version = encrypt_email(email)
+
+            now = datetime.now(timezone.utc)
 
             user = User(
                 email_ciphertext=ciphertext,
@@ -155,8 +174,8 @@ def create_app():
                 email_lookup_hash=email_hash,
                 password_hash=hash_password(password),
                 status="ACTIVE",
-                email_verified_at=datetime.now(timezone.utc),
-                password_changed_at=datetime.now(timezone.utc),
+                email_verified_at=now,
+                password_changed_at=now,
             )
 
             db.session.add(user)

@@ -1,0 +1,425 @@
+EE..EF.EEEEEEEEEEEEEEEE                                                  [100%]
+=================================== ERRORS ====================================
+______ ERROR at setup of test_create_invitation_creates_invited_account _______
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee2cd5e0> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_ ERROR at setup of test_invitation_token_and_otp_are_not_stored_in_plaintext _
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee4f5100> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_____ ERROR at setup of test_create_invitation_rejects_duplicate_account ______
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee4d1730> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+____ ERROR at setup of test_get_pending_invitation_expires_old_invitation _____
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee50a780> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+__ ERROR at setup of test_resend_invitation_invalidates_previous_invitation ___
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee52d160> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_ ERROR at setup of test_resend_invitation_delivery_failure_preserves_old_invitation _
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee52fcb0> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+____ ERROR at setup of test_resend_invitation_enforces_three_resend_limit _____
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee65ce00> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_____ ERROR at setup of test_verify_activation_otp_rejects_invalid_format _____
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee65fd70> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_____ ERROR at setup of test_verify_activation_otp_rejects_incorrect_code _____
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee662150> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_____ ERROR at setup of test_verify_activation_otp_enforces_five_attempts _____
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee5b1c70> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+______ ERROR at setup of test_verify_activation_otp_rejects_expired_code ______
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee5a12b0> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_____ ERROR at setup of test_verify_activation_otp_creates_authorisation ______
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee7068a0> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_________________ ERROR at setup of test_otp_cannot_be_reused _________________
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee5efa40> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_________ ERROR at setup of test_resend_activation_otp_obeys_cooldown _________
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee756f90> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_ ERROR at setup of test_resend_activation_otp_failure_preserves_previous_code _
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee699b80> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_ ERROR at setup of test_complete_activation_rejects_unacknowledged_privacy_notice _
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee75a750> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_____ ERROR at setup of test_complete_activation_rejects_invalid_password _____
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee759d30> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+_ ERROR at setup of test_complete_activation_activates_account_and_records_audit _
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee220080> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+______ ERROR at setup of test_activation_authorisation_cannot_be_reused _______
+tests\test_invitation_service.py:115: in delivered_invitation
+    user_id = service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee758d10> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+================================== FAILURES ===================================
+____________ test_invitation_email_failure_leaves_account_invited _____________
+tests\test_invitation_service.py:230: in test_invitation_email_failure_leaves_account_invited
+    service.create_invitation(
+app\services\invitation_service.py:341: in create_invitation
+    assigned_by=actor.id,
+                ^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:575: in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1091: in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\attributes.py:1121: in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state.py:833: in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+.venv\Lib\site-packages\sqlalchemy\orm\loading.py:1652: in _load_scalar_attributes
+    raise orm_exc.DetachedInstanceError(
+E   sqlalchemy.orm.exc.DetachedInstanceError: Instance <User at 0x274ee4f4260> is not bound to a Session; attribute refresh operation cannot proceed (Background on this error at: https://sqlalche.me/e/21/bhk3)
+=========================== short test summary info ===========================
+FAILED tests/test_invitation_service.py::test_invitation_email_failure_leaves_account_invited
+ERROR tests/test_invitation_service.py::test_create_invitation_creates_invited_account
+ERROR tests/test_invitation_service.py::test_invitation_token_and_otp_are_not_stored_in_plaintext
+ERROR tests/test_invitation_service.py::test_create_invitation_rejects_duplicate_account
+ERROR tests/test_invitation_service.py::test_get_pending_invitation_expires_old_invitation
+ERROR tests/test_invitation_service.py::test_resend_invitation_invalidates_previous_invitation
+ERROR tests/test_invitation_service.py::test_resend_invitation_delivery_failure_preserves_old_invitation
+ERROR tests/test_invitation_service.py::test_resend_invitation_enforces_three_resend_limit
+ERROR tests/test_invitation_service.py::test_verify_activation_otp_rejects_invalid_format
+ERROR tests/test_invitation_service.py::test_verify_activation_otp_rejects_incorrect_code
+ERROR tests/test_invitation_service.py::test_verify_activation_otp_enforces_five_attempts
+ERROR tests/test_invitation_service.py::test_verify_activation_otp_rejects_expired_code
+ERROR tests/test_invitation_service.py::test_verify_activation_otp_creates_authorisation
+ERROR tests/test_invitation_service.py::test_otp_cannot_be_reused - sqlalchem...
+ERROR tests/test_invitation_service.py::test_resend_activation_otp_obeys_cooldown
+ERROR tests/test_invitation_service.py::test_resend_activation_otp_failure_preserves_previous_code
+ERROR tests/test_invitation_service.py::test_complete_activation_rejects_unacknowledged_privacy_notice
+ERROR tests/test_invitation_service.py::test_complete_activation_rejects_invalid_password
+ERROR tests/test_invitation_service.py::test_complete_activation_activates_account_and_records_audit
+ERROR tests/test_invitation_service.py::test_activation_authorisation_cannot_be_reused
+1 failed, 3 passed, 19 errors in 6.48s

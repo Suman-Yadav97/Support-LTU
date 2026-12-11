@@ -4,7 +4,17 @@ Password security functions for Support LTU.
 
 Passwords are stored as Argon2id hashes. Plaintext passwords
 must never be written to the database, logs or audit records.
+
+Password policy:
+- Minimum 7 characters and maximum 20 characters.
+- At least one uppercase letter.
+- At least one lowercase letter.
+- At least one digit.
+- At least one special character.
+- No spaces or other whitespace characters.
 """
+
+import string
 
 from argon2 import PasswordHasher
 from argon2.exceptions import (
@@ -17,6 +27,36 @@ from argon2.exceptions import (
 # Use the Argon2 library's recommended default security parameters.
 # The encoded hash stores the algorithm parameters and salt.
 _password_hasher = PasswordHasher()
+
+
+def validate_password(password):
+    """
+    Validate a password against the Support LTU password policy.
+
+    Return True if all requirements are satisfied; otherwise False.
+    """
+    if not isinstance(password, str):
+        return False
+
+    if not 7 <= len(password) <= 20:
+        return False
+
+    if any(character.isspace() for character in password):
+        return False
+
+    if not any(character.isupper() for character in password):
+        return False
+
+    if not any(character.islower() for character in password):
+        return False
+
+    if not any(character.isdigit() for character in password):
+        return False
+
+    if not any(character in string.punctuation for character in password):
+        return False
+
+    return True
 
 
 def hash_password(password):

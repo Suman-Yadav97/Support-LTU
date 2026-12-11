@@ -18,21 +18,25 @@ from app.services.email_security import (
 
 @pytest.fixture
 def app():
-    """Create an isolated application with test-only security keys."""
-    test_app = create_app()
+    """
+    Create an isolated application with test-only security keys.
 
-    test_app.config.update(
-        TESTING=True,
-        EMAIL_ENCRYPTION_KEY=base64.b64encode(
+    Pass the test configuration into the application factory before
+    extensions are initialised. This prevents tests from accidentally
+    using production configuration.
+    """
+    test_config = {
+        "TESTING": True,
+        "EMAIL_ENCRYPTION_KEY": base64.b64encode(
             b"E" * 32
         ).decode("ascii"),
-        EMAIL_LOOKUP_HMAC_KEY=base64.b64encode(
+        "EMAIL_LOOKUP_HMAC_KEY": base64.b64encode(
             b"H" * 32
         ).decode("ascii"),
-        EMAIL_ENCRYPTION_KEY_VERSION="v1",
-    )
+        "EMAIL_ENCRYPTION_KEY_VERSION": "v1",
+    }
 
-    return test_app
+    return create_app(test_config)
 
 
 def test_password_is_hashed_and_verified(app):
