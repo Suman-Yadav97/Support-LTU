@@ -1,29 +1,29 @@
+
 {% extends "base.html" %}
 
 {% block title %}Sign in | Support LTU{% endblock %}
 
 {% block content %}
-<section class="auth-card">
+<section class="auth-card" aria-labelledby="login-heading">
     <div class="auth-heading">
         <p class="eyebrow">LEEDS TRINITY UNIVERSITY</p>
-        <h1>Sign in to Support LTU</h1>
-        <p>Use your university email address to access student support services.</p>
+        <h1 id="login-heading">Sign in to Support LTU</h1>
+        <p>Use your account details to access student support services.</p>
     </div>
 
     <form method="POST" action="{{ url_for('auth.login') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <div class="form-group">
-            <label for="email">University email</label>
+            <label for="email">Email</label>
             <input
                 type="email"
                 id="email"
                 name="email"
-                placeholder="username@leedstrinity.ac.uk"
+                placeholder="Enter your email"
                 autocomplete="username"
                 required
             >
-            <small>Use your @leedstrinity.ac.uk email address.</small>
         </div>
 
         <div class="form-group">

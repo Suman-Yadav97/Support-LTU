@@ -1,33 +1,185 @@
+
 {% extends "base.html" %}
 
 {% block title %}Dashboard | Support LTU{% endblock %}
 
 {% block content %}
-<section class="dashboard-card">
-    <p class="eyebrow">SUPPORT LTU</p>
-    <h1>Welcome</h1>
-    <p>You are successfully signed in.</p>
-
-    <div class="account-information">
-        <h2>Account information</h2>
-        <p><strong>Account ID:</strong> {{ current_user.id }}</p>
-
-        <p><strong>Assigned role(s):</strong></p>
-
-        {% if role_names %}
-            <ul>
-                {% for role in role_names %}
-                    <li>{{ role }}</li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p>No role has been assigned.</p>
-        {% endif %}
+<section class="dashboard-page" aria-labelledby="dashboard-title">
+    <div class="page-heading">
+        <p class="eyebrow">SUPPORT LTU PORTAL</p>
+        <h1 id="dashboard-title">Welcome</h1>
+        <p>You are successfully signed in.</p>
     </div>
 
-    <form method="POST" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="secondary-button">Sign out</button>
-    </form>
+    <section class="panel account-panel" aria-labelledby="account-heading">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">YOUR PROFILE</p>
+                <h2 id="account-heading">Account information</h2>
+            </div>
+            <span class="status-pill">
+                <span class="status-dot" aria-hidden="true"></span>
+                Active session
+            </span>
+        </div>
+
+        <dl class="account-details">
+            <div class="detail-row">
+                <dt>Account ID</dt>
+                <dd>{{ current_user.id }}</dd>
+            </div>
+
+            <div class="detail-row">
+                <dt>Assigned role(s)</dt>
+                <dd>
+                    {% if role_names %}
+                        <div class="role-list">
+                            {% for role in role_names %}
+                                <span class="role-chip">{{ role }}</span>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <span class="muted-text">No role has been assigned.</span>
+                    {% endif %}
+                </dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="panel next-steps-panel" aria-labelledby="workspace-heading">
+        <p class="eyebrow">SUPPORT SERVICES</p>
+        <h2 id="workspace-heading">Your support workspace</h2>
+        <p>Support request features will appear here as they are implemented and made available for your account role.</p>
+    </section>
+
+    {% if 'Student' in role_names %}
+    <section class="panel testimonials-panel" aria-labelledby="testimonials-heading">
+        <div class="testimonials-heading">
+            <div>
+                <p class="eyebrow">STUDENT VOICES</p>
+                <h2 id="testimonials-heading">Student Experiences</h2>
+                <p class="muted-text">Examples of the positive support experience we aim to provide.</p>
+            </div>
+            <span class="demo-label">Fictional examples</span>
+        </div>
+
+        <div class="testimonial-grid">
+            <article class="testimonial-card">
+                <div class="testimonial-mark" aria-hidden="true">“</div>
+                <blockquote>
+                    The support team made it easier for me to understand where to go
+                    when I needed help. I felt listened to and supported throughout.
+                </blockquote>
+                <p class="testimonial-author">Alex Morgan</p>
+                <p class="testimonial-caption">Fictional student example</p>
+            </article>
+
+            <article class="testimonial-card">
+                <div class="testimonial-mark" aria-hidden="true">“</div>
+                <blockquote>
+                    Having a clear place to find support information helped me feel
+                    more confident about managing my studies.
+                </blockquote>
+                <p class="testimonial-author">Jamie Taylor</p>
+                <p class="testimonial-caption">Fictional student example</p>
+            </article>
+
+            <article class="testimonial-card">
+                <div class="testimonial-mark" aria-hidden="true">“</div>
+                <blockquote>
+                    It is reassuring to know that there are people at the university
+                    who can guide students towards the right support.
+                </blockquote>
+                <p class="testimonial-author">Sam Ellis</p>
+                <p class="testimonial-caption">Fictional student example</p>
+            </article>
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="cookie-preferences" aria-labelledby="cookie-heading">
+        <div class="cookie-notice" id="cookie-notice" role="region" aria-label="Cookie preferences">
+            <div class="cookie-copy">
+                <p class="eyebrow">YOUR PRIVACY</p>
+                <h2 id="cookie-heading">Cookie preferences</h2>
+                <p>
+                    Support LTU uses essential cookies to keep your account secure
+                    and maintain your signed-in session. These cookies are required
+                    for the portal to work. You can choose how optional cookies
+                    should be handled.
+                </p>
+            </div>
+
+            <div class="cookie-actions" aria-label="Cookie preference choices">
+                <button type="button" class="cookie-button cookie-allow" data-cookie-choice="allow">
+                    Allow
+                </button>
+                <button type="button" class="cookie-button cookie-reject" data-cookie-choice="reject">
+                    Reject
+                </button>
+                <button type="button" class="cookie-button cookie-essential" data-cookie-choice="essential">
+                    Only Essential
+                </button>
+            </div>
+        </div>
+
+        <div class="cookie-saved" id="cookie-saved" role="status" hidden>
+            <p>Your cookie preference has been saved.</p>
+            <button type="button" class="cookie-settings-button" id="change-cookie-preferences">
+                Change cookie preferences
+            </button>
+        </div>
+    </section>
 </section>
+
+<script>
+    // Store the user's cookie preference in this browser.
+    // Essential authentication and session cookies remain controlled by Flask.
+    (function () {
+        const storageKey = "supportLtuCookiePreference";
+        const notice = document.getElementById("cookie-notice");
+        const savedMessage = document.getElementById("cookie-saved");
+        const changeButton = document.getElementById("change-cookie-preferences");
+        const choiceButtons = document.querySelectorAll("[data-cookie-choice]");
+
+        function showSavedState() {
+            notice.hidden = true;
+            savedMessage.hidden = false;
+        }
+
+        function showNotice() {
+            notice.hidden = false;
+            savedMessage.hidden = true;
+        }
+
+        try {
+            const savedChoice = localStorage.getItem(storageKey);
+
+            if (["allow", "reject", "essential"].includes(savedChoice)) {
+                showSavedState();
+            } else {
+                showNotice();
+            }
+        } catch (error) {
+            // Keep the notice visible when browser storage is unavailable.
+            showNotice();
+        }
+
+        choiceButtons.forEach(function (button) {
+            button.addEventListener("click", function () {
+                const choice = button.dataset.cookieChoice;
+
+                try {
+                    localStorage.setItem(storageKey, choice);
+                    showSavedState();
+                } catch (error) {
+                    // Do not claim the preference was saved if storage failed.
+                    showNotice();
+                }
+            });
+        });
+
+        changeButton.addEventListener("click", showNotice);
+    })();
+</script>
 {% endblock %}
