@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Activate Your Account | Support LTU{% endblock %}
+
+{% block content %}
+<main class="auth-container">
+    <section class="auth-card">
+        <h1>Activate your account</h1>
+        <p>Your email has been verified. Create a password to finish activating your Support LTU account.</p>
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    minlength="7"
+                    maxlength="20"
+                    autocomplete="new-password"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="confirm_password">Confirm password</label>
+                <input
+                    id="confirm_password"
+                    name="confirm_password"
+                    type="password"
+                    minlength="7"
+                    maxlength="20"
+                    autocomplete="new-password"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input
+                        type="checkbox"
+                        name="privacy_acknowledged"
+                        value="yes"
+                        required
+                    >
+                    I have read and acknowledge the privacy notice.
+                </label>
+            </div>
+
+            <button type="submit">Activate account</button>
+        </form>
+    </section>
+</main>
+{% endblock %}

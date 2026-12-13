@@ -1,8 +1,11 @@
+
 """Invitation management and account activation routes.
 
 The invitation service owns credential generation, verification, expiry,
-resend limits and account activation. Routes only coordinate HTTP requests
-and keep the short-lived activation authorisation in the server-side session.
+resend limits, role-based permissions and account activation.
+
+Routes coordinate HTTP requests and keep short-lived activation
+authorisation in the server-side session.
 """
 
 from flask import (
@@ -31,7 +34,11 @@ from app.services.invitation_service import (
 )
 
 
-invitations_bp = Blueprint("invitations", __name__, url_prefix="/invitations")
+invitations_bp = Blueprint(
+    "invitations",
+    __name__,
+    url_prefix="/invitations",
+)
 
 ACTIVATION_SESSION_ID = "activation_invitation_id"
 ACTIVATION_SESSION_AUTH = "activation_authorisation"
@@ -61,12 +68,13 @@ def _is_invitation_manager():
 
 
 def _require_invitation_manager():
+    """Reject users without invitation-management access."""
     if not _is_invitation_manager():
         abort(403)
 
 
 def _clear_activation_session():
-    """Remove only this workflow's credentials, preserving the rest of the session."""
+    """Remove only this workflow's credentials from the session."""
     session.pop(ACTIVATION_SESSION_ID, None)
     session.pop(ACTIVATION_SESSION_AUTH, None)
 
@@ -81,7 +89,6 @@ def accept_invitation(token):
         return render_template(
             "invitations/accept.html",
             invalid=True,
-            token=token,
         ), 400
 
     if request.method == "POST":
@@ -98,26 +105,29 @@ def accept_invitation(token):
             return render_template(
                 "invitations/accept.html",
                 invalid=False,
-                token=token,
             ), 400
 
-        # Flask-Session stores this server-side. The browser receives only
-        # the session identifier, not the activation authorisation itself.
+        # Flask-Session stores this server-side. The browser receives
+        # only the session identifier, not the authorisation itself.
         session[ACTIVATION_SESSION_ID] = invitation.id
         session[ACTIVATION_SESSION_AUTH] = raw_authorisation
 
         flash(
-            "Email verification successful. Set your password to activate your account.",
+            "Email verification successful. Set your password "
+            "to activate your account.",
             "success",
         )
+
         return redirect(
-            url_for("invitations.activate_invitation", token=token)
+            url_for(
+                "invitations.activate_invitation",
+                token=token,
+            )
         )
 
     return render_template(
         "invitations/accept.html",
         invalid=False,
-        token=token,
     )
 
 
@@ -132,14 +142,23 @@ def resend_otp(token):
         return redirect(url_for("auth.login"))
 
     try:
-        resend_activation_otp(invitation, ip_address=_client_ip())
+        resend_activation_otp(
+            invitation,
+            ip_address=_client_ip(),
+        )
     except InvitationError as error:
         flash(str(error), "error")
     else:
-        flash("A replacement verification code has been sent.", "success")
+        flash(
+            "A replacement verification code has been sent.",
+            "success",
+        )
 
     return redirect(
-        url_for("invitations.accept_invitation", token=token)
+        url_for(
+            "invitations.accept_invitation",
+            token=token,
+        )
     )
 
 
@@ -166,7 +185,10 @@ def activate_invitation(token):
             "error",
         )
         return redirect(
-            url_for("invitations.accept_invitation", token=token)
+            url_for(
+                "invitations.accept_invitation",
+                token=token,
+            )
         )
 
     if request.method == "POST":
@@ -178,7 +200,9 @@ def activate_invitation(token):
 
         if password != confirm_password:
             flash("The passwords do not match.", "error")
-            return render_template("invitations/activate.html"), 400
+            return render_template(
+                "invitations/activate.html"
+            ), 400
 
         try:
             complete_activation(
@@ -190,10 +214,17 @@ def activate_invitation(token):
             )
         except InvitationError as error:
             flash(str(error), "error")
-            return render_template("invitations/activate.html"), 400
+            return render_template(
+                "invitations/activate.html"
+            ), 400
 
         _clear_activation_session()
-        flash("Your account is active. You can now sign in.", "success")
+
+        flash(
+            "Your account is active. You can now sign in.",
+            "success",
+        )
+
         return redirect(url_for("auth.login"))
 
     return render_template("invitations/activate.html")
@@ -202,7 +233,7 @@ def activate_invitation(token):
 @invitations_bp.route("/manage", methods=["GET", "POST"])
 @login_required
 def manage_invitations():
-    """Allow authorised administrators to invite Student and Staff accounts."""
+    """Allow authorised administrators to create invited accounts."""
     _require_invitation_manager()
 
     if request.method == "POST":
@@ -224,7 +255,9 @@ def manage_invitations():
                 "The invitation email has been sent.",
                 "success",
             )
-            return redirect(url_for("invitations.manage_invitations"))
+            return redirect(
+                url_for("invitations.manage_invitations")
+            )
 
     return render_template("invitations/manage.html")
 
@@ -232,14 +265,22 @@ def manage_invitations():
 @invitations_bp.route("/manage/resend", methods=["POST"])
 @login_required
 def resend_user_invitation():
-    """Issue a replacement invitation to an existing invited account."""
+    """Resend an invitation using the account ID submitted in the form."""
     _require_invitation_manager()
 
-    user_id = request.form.get("user_id", type=int)
+    raw_user_id = request.form.get("user_id", "").strip()
 
-    if user_id is None or user_id <= 0:
-        flash("Enter a valid account ID.", "error")
-        return redirect(url_for("invitations.manage_invitations"))
+    # Validate the submitted ID before calling the service.
+    # Invalid input returns the administrator to the management page.
+    try:
+        user_id = int(raw_user_id)
+        if user_id <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        flash("Please provide a valid account ID.", "error")
+        return redirect(
+            url_for("invitations.manage_invitations")
+        )
 
     try:
         resend_invitation(
@@ -250,6 +291,11 @@ def resend_user_invitation():
     except InvitationError as error:
         flash(str(error), "error")
     else:
-        flash("A replacement invitation email has been sent.", "success")
+        flash(
+            "A replacement invitation email has been sent.",
+            "success",
+        )
 
-    return redirect(url_for("invitations.manage_invitations"))
+    return redirect(
+        url_for("invitations.manage_invitations")
+    )

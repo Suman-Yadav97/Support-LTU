@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Invitations | Support LTU{% endblock %}
+
+{% block content %}
+<main class="auth-container">
+    <section class="auth-card">
+        <h1>Invite a user</h1>
+        <p>Create an invitation for a Student or Staff account.</p>
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="email">University email address</label>
+                <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    placeholder="name@leedstrinity.ac.uk"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="role_name">Account role</label>
+                <select id="role_name" name="role_name" required>
+                    <option value="">Select a role</option>
+                    <option value="Student">Student</option>
+                    <option value="Staff">Staff</option>
+                </select>
+            </div>
+
+            <button type="submit">Create and send invitation</button>
+        </form>
+
+        <hr>
+
+        <h2>Resend an invitation</h2>
+        <p>Enter the account ID of an invited user to send a replacement invitation.</p>
+
+        <form
+            method="POST"
+            action="{{ url_for('invitations.resend_user_invitation') }}"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="user_id">Account ID</label>
+                <input
+                    id="user_id"
+                    name="user_id"
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                >
+            </div>
+
+            <button type="submit">Resend invitation</button>
+        </form>
+    </section>
+</main>
+{% endblock %}
