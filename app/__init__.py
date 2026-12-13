@@ -62,10 +62,13 @@ def create_app(test_config=None):
     csrf.init_app(app)
     limiter.init_app(app)
 
-    # Register authentication routes after extension initialisation.
+    # Register authentication and invitation routes after
+    # extension initialisation.
     from app.routes.auth import auth_bp
+    from app.routes.invitations import invitations_bp
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(invitations_bp)
 
     @app.cli.command("init-db")
     def init_db():
