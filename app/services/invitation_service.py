@@ -9,6 +9,11 @@ Email delivery for resend operations happens before the database
 transaction is committed. This preserves the previous usable credential
 if SMTP delivery fails. A database commit failure after successful email
 delivery remains a possible delivery/transaction edge case.
+
+Invitation permissions:
+- Admin can invite and manage Student and Staff accounts.
+- Superadmin can invite and manage Student, Staff and Admin accounts.
+- Superadmin accounts can only be provisioned through the restricted CLI.
 """
 
 import hashlib
@@ -109,6 +114,87 @@ def _valid_otp_format(otp):
         and len(otp) == 6
         and all("0" <= character <= "9" for character in otp)
     )
+
+
+def _actor_role_names(actor):
+    """Return all roles assigned to the requesting user."""
+    if actor is None:
+        return set()
+
+    return set(
+        db.session.scalars(
+            select(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == actor.id)
+        ).all()
+    )
+
+
+def _assert_can_assign_role(actor, target_role_name):
+    """Enforce which account roles an administrator may invite.
+
+    Admins may invite Students and Staff.
+    Superadmins may additionally invite Admins.
+    Neither role may create Superadmin accounts.
+    """
+    actor_roles = _actor_role_names(actor)
+
+    if target_role_name in {"Student", "Staff"}:
+        if actor_roles.intersection({"Admin", "Superadmin"}):
+            return
+
+    elif target_role_name == "Admin":
+        if "Superadmin" in actor_roles:
+            return
+
+    raise InvitationError(
+        "You do not have permission to invite an account with that role."
+    )
+
+
+def _assert_can_manage_user(actor, target_user):
+    """Enforce role-based access when resending an invitation.
+
+    An Admin can manage only Student and Staff accounts.
+    A Superadmin can manage Student, Staff and Admin accounts.
+    Superadmin accounts are never manageable through invitations.
+    """
+    actor_roles = _actor_role_names(actor)
+
+    if not actor_roles.intersection({"Admin", "Superadmin"}):
+        raise InvitationError(
+            "You do not have permission to manage invitations."
+        )
+
+    target_roles = set(
+        db.session.scalars(
+            select(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == target_user.id)
+        ).all()
+    )
+
+    # Reject accounts without a recognised role and accounts with
+    # Superadmin or any other role outside the permitted scope.
+    if not target_roles:
+        raise InvitationError(
+            "You do not have permission to manage this account."
+        )
+
+    if "Superadmin" in target_roles:
+        raise InvitationError(
+            "Superadmin accounts cannot be managed through invitations."
+        )
+
+    if "Superadmin" in actor_roles:
+        permitted_roles = {"Student", "Staff", "Admin"}
+    else:
+        permitted_roles = {"Student", "Staff"}
+
+    if not target_roles.issubset(permitted_roles):
+        raise InvitationError(
+            "You do not have permission to manage this account."
+        )
 
 
 def _record_audit(
@@ -287,10 +373,18 @@ def _record_delivery_failure(
 
 
 def create_invitation(email, role_name, actor, ip_address=None):
-    """Create an invited Student or Staff account and send its invitation."""
-    if role_name not in {"Student", "Staff"}:
+    """Create an invited account and send its invitation.
+
+    The requesting user's permissions are checked before creating
+    any account records.
+    """
+    # Enforce role permissions inside the service. This prevents an
+    # unauthorised caller from bypassing the route-level restrictions.
+    _assert_can_assign_role(actor, role_name)
+
+    if role_name not in {"Student", "Staff", "Admin"}:
         raise InvitationError(
-            "Only Student and Staff accounts can be invited."
+            "This account role cannot be created through invitations."
         )
 
     try:
@@ -405,7 +499,7 @@ def create_invitation(email, role_name, actor, ip_address=None):
 
 
 def resend_invitation(user_id, actor, ip_address=None):
-    """Issue a replacement invitation while preserving the old one on SMTP failure."""
+    """Issue a replacement invitation after checking account permissions."""
     now = utc_now()
     user = db.session.get(User, user_id)
 
@@ -413,6 +507,10 @@ def resend_invitation(user_id, actor, ip_address=None):
         raise InvitationError(
             "This account cannot receive an invitation."
         )
+
+    # Check the requesting user's authority over this specific account.
+    # Admins cannot resend invitations for Admin or Superadmin accounts.
+    _assert_can_manage_user(actor, user)
 
     recent_count = db.session.scalar(
         select(func.count(Invitation.id)).where(
