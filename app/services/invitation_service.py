@@ -319,6 +319,8 @@ def _ensure_invitation_usable(invitation, now=None):
         raise InvitationError("This invitation is no longer valid.")
 
     if as_utc(invitation.expires_at) <= now:
+        # Retire the invitation and its outstanding credentials together so
+        # an expired link cannot later be revived through an OTP or resend path.
         invitation.status = "EXPIRED"
         _invalidate_invitation_credentials(invitation, now)
         db.session.commit()
@@ -651,6 +653,7 @@ def resend_activation_otp(invitation, ip_address=None):
         raise InvitationError("The verification code has expired.")
 
     if as_utc(latest.last_sent_at) + OTP_RESEND_COOLDOWN > now:
+        # Base the cooldown on the last delivery time to prevent inbox flooding.
         raise InvitationError(
             "Please wait before requesting another verification code."
         )

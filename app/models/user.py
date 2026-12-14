@@ -10,6 +10,8 @@ class User(UserMixin, db.Model):
 
     __tablename__ = "users"
 
+    # Keep lifecycle states and counters valid even when writes bypass forms
+    # or application-level validation.
     __table_args__ = (
         CheckConstraint(
             "status IN "
@@ -35,7 +37,8 @@ class User(UserMixin, db.Model):
         index=True,
     )
 
-    # Passwords are stored only as Argon2id hashes.
+    # Passwords are stored only as Argon2id hashes. NULL is permitted only
+    # while an invited account has not completed activation.
     password_hash = db.Column(db.String(255), nullable=True)
 
     status = db.Column(

@@ -48,6 +48,12 @@ def create_app(test_config=None):
     if not app.config.get("SECRET_KEY"):
         raise RuntimeError("SECRET_KEY is missing. Check your .env file.")
 
+    # Privileged accounts must never reach an MFA route with a missing or
+    # unsafe encryption key. Keep validation before extension/database setup.
+    from app.services.mfa_security import validate_mfa_configuration
+
+    validate_mfa_configuration(app.config)
+
     db.init_app(app)
 
     server_session.init_app(app)

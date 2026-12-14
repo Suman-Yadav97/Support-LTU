@@ -11,6 +11,7 @@ from app.models.invitation import (
     ActivationAuthorisation,
 )
 from app.models.audit_log import AuditLog
+from app.models.user_mfa import UserMFA
 
 
 __all__ = [
@@ -23,4 +24,5 @@ __all__ = [
     "EmailVerificationOTP",
     "ActivationAuthorisation",
     "AuditLog",
+    "UserMFA",
 ]

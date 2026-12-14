@@ -1,10 +1,11 @@
-
 from datetime import datetime, timedelta, timezone
+import time
 
 from flask import (
     Blueprint,
     current_app,
     flash,
+    make_response,
     redirect,
     render_template,
     request,
@@ -20,15 +21,39 @@ from flask_login import (
 from sqlalchemy import select
 
 from app.extensions import db, limiter
-from app.models import Role, User, UserRole
+from app.models import AuditLog, Role, User, UserRole, UserMFA
 from app.services.email_security import generate_email_lookup_hash
 from app.services.password_security import verify_password
+from app.services.mfa_security import (
+    create_totp_uri,
+    consume_totp_step,
+    decrypt_totp_secret,
+    encrypt_totp_secret,
+    generate_totp_secret,
+    mfa_retry_after,
+    register_mfa_failure,
+    verify_totp_code,
+)
 
 
 auth_bp = Blueprint("auth", __name__)
 
 MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_DURATION = timedelta(minutes=15)
+MFA_PENDING_SECONDS = 300
+
+PRIVILEGED_ROLES = {"Staff", "Admin", "Superadmin"}
+
+
+@auth_bp.after_request
+def prevent_mfa_response_caching(response):
+    """Keep setup credentials and verification responses out of caches."""
+    if request.endpoint in {"auth.mfa_setup", "auth.mfa_verify"}:
+        response.headers["Cache-Control"] = "no-store, no-cache, private"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+
+    return response
 
 
 def _utc_datetime(value):
@@ -50,6 +75,95 @@ def _get_user_by_email(email):
     )
 
 
+def _get_role_names(user_id):
+    """Return the names of roles assigned to an account."""
+    return set(
+        db.session.scalars(
+            select(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == user_id)
+        ).all()
+    )
+
+
+def _is_privileged_user(user_id):
+    """Determine whether an account is required to use MFA."""
+    return bool(_get_role_names(user_id) & PRIVILEGED_ROLES)
+
+
+def _record_mfa_event(user_id, action, result, reason=None):
+    """Record an MFA event without storing secrets or submitted codes."""
+    db.session.add(
+        AuditLog(
+            actor_user_id=user_id,
+            actor_role=", ".join(sorted(_get_role_names(user_id))),
+            action=action,
+            target_type="UserMFA",
+            target_id=str(user_id),
+            ip_address=request.remote_addr,
+            result=result,
+            reason=reason,
+        )
+    )
+
+
+def _clear_pending_mfa():
+    """Remove temporary MFA authentication state from the session."""
+    session.pop("pending_mfa_user_id", None)
+    session.pop("pending_mfa_mode", None)
+    session.pop("pending_mfa_expires_at", None)
+
+
+def _regenerate_session_id():
+    """Rotate even an otherwise-empty pre-authentication session."""
+    # Flask-Session skips regeneration when the session is empty. The marker
+    # ensures the old server-side session is deleted in that case too.
+    session["_session_rotation_marker"] = True
+    current_app.session_interface.regenerate(session)
+    session.pop("_session_rotation_marker", None)
+
+
+def _set_pending_mfa(user, mode):
+    """Start a short-lived, unauthenticated MFA challenge."""
+    session.clear()
+    session["pending_mfa_user_id"] = user.id
+    session["pending_mfa_mode"] = mode
+    session["pending_mfa_expires_at"] = int(time.time()) + MFA_PENDING_SECONDS
+
+
+def _get_pending_mfa_user():
+    """Return the pending account only while its MFA challenge is valid."""
+    user_id = session.get("pending_mfa_user_id")
+    expires_at = session.get("pending_mfa_expires_at")
+
+    if not user_id or not expires_at:
+        return None
+
+    if int(time.time()) >= int(expires_at):
+        _clear_pending_mfa()
+        return None
+
+    user = db.session.get(User, user_id)
+
+    if user is None or user.status != "ACTIVE":
+        _clear_pending_mfa()
+        return None
+
+    return user
+
+
+def _complete_login(user, regenerate=True):
+    """Establish the authenticated session only after required checks."""
+    _clear_pending_mfa()
+    session.clear()
+
+    login_user(user, remember=False, fresh=True)
+
+    # Regenerate the server-side session identifier after authentication.
+    if regenerate:
+        current_app.session_interface.regenerate(session)
+
+
 @auth_bp.route("/")
 def index():
     """Redirect authenticated users to their dashboard."""
@@ -62,7 +176,7 @@ def index():
 @auth_bp.route("/login", methods=["GET", "POST"])
 @limiter.limit("10 per minute")
 def login():
-    """Authenticate an active university account."""
+    """Authenticate an active university account using its password."""
     if current_user.is_authenticated:
         return redirect(url_for("auth.dashboard"))
 
@@ -109,23 +223,258 @@ def login():
             flash("Invalid email address or password.", "error")
             return render_template("auth/login.html"), 401
 
-        # Clear failed attempts after successful authentication.
+        # Rotate the pre-authentication ID as soon as the password succeeds.
+        # This prevents a known old ID from inheriting a pending MFA challenge.
+        _regenerate_session_id()
+
         user.failed_login_attempts = 0
         user.locked_until = None
+        if _is_privileged_user(user.id):
+            mfa_record = db.session.scalar(
+                select(UserMFA).where(UserMFA.user_id == user.id)
+            )
+
+            db.session.commit()
+
+            # Password success alone is not a login for privileged roles;
+            # keep Flask-Login unauthenticated until a fresh TOTP is consumed.
+            # A privileged account must enrol before it can sign in.
+            if mfa_record is None or not mfa_record.enabled:
+                _set_pending_mfa(user, "setup")
+                return redirect(url_for("auth.mfa_setup"))
+
+            _set_pending_mfa(user, "login")
+            return redirect(url_for("auth.mfa_verify"))
+
         user.last_login_at = now
-
         db.session.commit()
+        _complete_login(user, regenerate=False)
 
-        # Clear old session data before establishing a new login session.
-        session.clear()
-        login_user(user, remember=False, fresh=True)
-
-        # Regenerate the server-side session identifier after login.
-        current_app.session_interface.regenerate(session)
-
+        flash("You are successfully signed in.", "success")
         return redirect(url_for("auth.dashboard"))
 
     return render_template("auth/login.html")
+
+
+@auth_bp.route("/mfa/setup", methods=["GET", "POST"])
+@limiter.limit("10 per minute")
+def mfa_setup():
+    """Enrol a privileged account in TOTP before allowing sign-in."""
+    user = _get_pending_mfa_user()
+
+    if user is None or session.get("pending_mfa_mode") != "setup":
+        _clear_pending_mfa()
+        flash("Please sign in again to continue.", "error")
+        return redirect(url_for("auth.login"))
+
+    if not _is_privileged_user(user.id):
+        _clear_pending_mfa()
+        flash("MFA enrolment is not required for this account.", "info")
+        return redirect(url_for("auth.login"))
+
+    mfa_record = db.session.scalar(
+        select(UserMFA).where(UserMFA.user_id == user.id)
+    )
+
+    if mfa_record is not None and mfa_record.enabled:
+        _set_pending_mfa(user, "login")
+        return redirect(url_for("auth.mfa_verify"))
+
+    # Create the encrypted secret once. Refreshing the page must not
+    # silently replace an existing enrolment secret.
+    if mfa_record is None:
+        secret = generate_totp_secret()
+        ciphertext, nonce, key_version = encrypt_totp_secret(secret)
+
+        mfa_record = UserMFA(
+            user_id=user.id,
+            secret_ciphertext=ciphertext,
+            secret_nonce=nonce,
+            key_version=key_version,
+            enabled=False,
+        )
+
+        db.session.add(mfa_record)
+        db.session.commit()
+    else:
+        try:
+            secret = decrypt_totp_secret(
+                mfa_record.secret_ciphertext,
+                mfa_record.secret_nonce,
+                mfa_record.key_version,
+            )
+        except (RuntimeError, ValueError):
+            _record_mfa_event(
+                user.id,
+                "MFA_SECRET_DECRYPTION_FAILED",
+                "FAILURE",
+                "Stored authenticator secret is unavailable.",
+            )
+            db.session.commit()
+            flash(
+                "Authenticator setup is temporarily unavailable. "
+                "Please contact an administrator.",
+                "error",
+            )
+            return render_template("auth/mfa_setup.html"), 503
+
+    provisioning_uri = create_totp_uri(
+        secret,
+        f"Support LTU account {user.id}",
+    )
+
+    return render_template(
+        "auth/mfa_setup.html",
+        secret=secret,
+        provisioning_uri=provisioning_uri,
+    )
+
+
+@auth_bp.route("/mfa/verify", methods=["GET", "POST"])
+@limiter.limit("10 per minute")
+def mfa_verify():
+    """Verify the authenticator code before completing authentication."""
+    user = _get_pending_mfa_user()
+
+    if user is None:
+        _clear_pending_mfa()
+        flash("Your verification session expired. Please sign in again.", "error")
+        return redirect(url_for("auth.login"))
+
+    mode = session.get("pending_mfa_mode")
+
+    if mode not in {"setup", "login"} or not _is_privileged_user(user.id):
+        _clear_pending_mfa()
+        flash("Please sign in again to continue.", "error")
+        return redirect(url_for("auth.login"))
+
+    mfa_record = db.session.scalar(
+        select(UserMFA).where(UserMFA.user_id == user.id)
+    )
+
+    if mfa_record is None:
+        _clear_pending_mfa()
+        flash("MFA setup is required. Please sign in again.", "error")
+        return redirect(url_for("auth.login"))
+
+    if mode == "login" and not mfa_record.enabled:
+        _clear_pending_mfa()
+        flash("MFA setup is required. Please sign in again.", "error")
+        return redirect(url_for("auth.login"))
+
+    if request.method == "POST":
+        code = request.form.get("code", "").strip()
+
+        try:
+            secret = decrypt_totp_secret(
+                mfa_record.secret_ciphertext,
+                mfa_record.secret_nonce,
+                mfa_record.key_version,
+            )
+        except (RuntimeError, ValueError):
+            _record_mfa_event(
+                user.id,
+                "MFA_SECRET_DECRYPTION_FAILED",
+                "FAILURE",
+                "Stored authenticator secret is unavailable.",
+            )
+            db.session.commit()
+            flash(
+                "Authenticator verification is temporarily unavailable. "
+                "Please contact an administrator.",
+                "error",
+            )
+            return render_template("auth/mfa_verify.html"), 503
+
+        matched_step = verify_totp_code(
+            secret,
+            code,
+            mfa_record.last_verified_step,
+        )
+
+        consumed = (
+            matched_step is not None
+            and consume_totp_step(user.id, matched_step, mode)
+        )
+
+        if not consumed:
+            retry_after = mfa_retry_after(mfa_record)
+            if retry_after:
+                _record_mfa_event(
+                    user.id,
+                    "MFA_VERIFICATION_THROTTLED",
+                    "DENIED",
+                    "The account verification failure window is active.",
+                )
+                db.session.commit()
+                flash(
+                    f"Too many incorrect codes. Please wait {retry_after} "
+                    "seconds before trying again.",
+                    "error",
+                )
+                response = make_response(
+                    render_template("auth/mfa_verify.html"),
+                    429,
+                )
+                response.headers["Retry-After"] = str(retry_after)
+                return response
+
+            attempt_recorded = register_mfa_failure(user.id)
+            _record_mfa_event(
+                user.id,
+                "MFA_VERIFICATION_FAILED",
+                "FAILURE",
+                "Invalid, expired, replayed or concurrently used TOTP code.",
+            )
+            db.session.commit()
+
+            db.session.refresh(mfa_record)
+            retry_after = mfa_retry_after(mfa_record)
+            if not attempt_recorded or retry_after:
+                flash(
+                    f"Too many incorrect codes. Please wait {max(retry_after, 1)} "
+                    "seconds before trying again.",
+                    "error",
+                )
+                response = make_response(
+                    render_template("auth/mfa_verify.html"),
+                    429,
+                )
+                response.headers["Retry-After"] = str(max(retry_after, 1))
+                return response
+
+            flash("The verification code is invalid or has expired.", "error")
+            return render_template("auth/mfa_verify.html"), 401
+
+        user.last_login_at = datetime.now(timezone.utc)
+        if mode == "setup":
+            _record_mfa_event(
+                user.id,
+                "MFA_ENROLMENT_COMPLETED",
+                "SUCCESS",
+            )
+        else:
+            _record_mfa_event(
+                user.id,
+                "MFA_LOGIN_VERIFIED",
+                "SUCCESS",
+            )
+
+        db.session.commit()
+        _complete_login(user)
+
+        flash("You are successfully signed in.", "success")
+        return redirect(url_for("auth.dashboard"))
+
+    return render_template("auth/mfa_verify.html")
+
+
+@auth_bp.route("/mfa/cancel", methods=["POST"])
+def mfa_cancel():
+    """Cancel an incomplete MFA challenge without authenticating."""
+    _clear_pending_mfa()
+    flash("MFA verification was cancelled. Please sign in again.", "info")
+    return redirect(url_for("auth.login"))
 
 
 @auth_bp.route("/logout", methods=["POST"])

@@ -104,6 +104,8 @@ class UserRole(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
+    # RESTRICT prevents deleting an account or role while assignments refer
+    # to them; role removal must be an explicit administrative change.
     user_id = db.Column(
         db.Integer,
         db.ForeignKey("users.id", ondelete="RESTRICT"),
@@ -178,6 +180,7 @@ class RolePermission(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
+    # Do not allow deleting a role or permission while this mapping refers to it.
     role_id = db.Column(
         db.Integer,
         db.ForeignKey("roles.id", ondelete="RESTRICT"),

@@ -19,7 +19,7 @@ class Config:
     # Flask session and application signing secret.
     SECRET_KEY = os.getenv("SECRET_KEY")
 
-        # SMTP settings for invitation and account-security emails.
+    # SMTP settings for invitation and account-security emails.
     MAIL_SERVER = os.getenv("MAIL_SERVER")
     MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
     MAIL_USERNAME = os.getenv("MAIL_USERNAME")
@@ -42,6 +42,15 @@ class Config:
     EMAIL_LOOKUP_HMAC_KEY = os.getenv("EMAIL_LOOKUP_HMAC_KEY")
     EMAIL_ENCRYPTION_KEY_VERSION = os.getenv(
         "EMAIL_ENCRYPTION_KEY_VERSION",
+        "v1",
+    )
+
+    # Dedicated encryption key for TOTP secrets.
+    # This must remain separate from the email encryption key.
+    MFA_ENCRYPTION_KEY = os.getenv("MFA_ENCRYPTION_KEY")
+    # Retain v1 as the legacy default so existing v1 ciphertext remains usable.
+    MFA_ENCRYPTION_KEY_VERSION = os.getenv(
+        "MFA_ENCRYPTION_KEY_VERSION",
         "v1",
     )
 

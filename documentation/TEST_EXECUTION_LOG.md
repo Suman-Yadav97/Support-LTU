@@ -18,7 +18,7 @@ Failed executions are retained as part of the development history. Corrections a
 | Database | SQLite |
 | Environment | Project virtual environment (`.venv`) |
 | Initial test execution date | 4 December 2026 |
-| Latest recorded execution date | 6 December 2026 |
+| Latest recorded execution date | 14 December 2026 |
 
 ## 3. Initial Application Foundation Tests
 
@@ -427,3 +427,82 @@ Status: PASS
 This execution confirms that the documentation updates did not coincide with any failing automated tests. The previous 46-test execution record remains preserved.
 
 This preserves a traceable testing history for the project report and demonstration.
+
+## 14 December 2026 — Latest Full Test Suite
+
+The complete pytest suite was run using the project virtual environment. This is the latest verified full-suite result.
+
+**Command actually run:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Actual result:**
+
+```text
+118 passed in 33.42s
+```
+
+All 118 tests passed, with no failures.
+
+The task supplied `..venv\Scripts\python.exe -m pytest -q`, but that path did not resolve in PowerShell. The successful run used the existing `.venv` interpreter shown above. The earlier 46-test results remain in this log as historical records; this 118-test run supersedes them as the latest full-suite result.
+
+## 14 December 2026 - MFA Security Regression Suite
+
+After the MFA security changes, the complete test suite was run again using the project virtual environment.
+
+**Command actually run:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Actual result:**
+
+```text
+140 passed in 26.63s
+```
+
+All 140 tests passed. Pytest reported two deprecation warnings from `migrations/env.py` calling Flask-SQLAlchemy's `get_engine()`; there were no test failures.
+
+This is the latest full-suite result and supersedes the earlier 118-test and 46-test results as the current regression result. Those earlier executions remain recorded above as historical results.
+
+
+## 14 December 2026 - Latest Full Suite Retest
+
+After the final MFA throttle adjustment, the complete suite was run again from the project virtual environment.
+
+**Command actually run:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Actual result:**
+
+```text
+141 passed, 2 warnings in 30.09s
+```
+
+All 141 tests passed. The two warnings are deprecation warnings from `migrations/env.py` using Flask-SQLAlchemy's `get_engine()`.
+
+This is the latest full-suite result. It supersedes the earlier 140-, 118- and 46-test results as the current regression result; those execution records remain above as history.
+
+## 14 December 2026 - Final Security and Dashboard Corrections
+
+After the session, invitation-management and dashboard corrections, the complete test suite was run with the project virtual environment.
+
+**Command:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Actual result:**
+
+```text
+144 passed, 2 warnings in 30.00s
+```
+
+All 144 tests passed. Pytest reported two deprecation warnings from `migrations/env.py` calling Flask-SQLAlchemy's `get_engine()`. This is the latest full-suite result; earlier results in this log remain as historical records.

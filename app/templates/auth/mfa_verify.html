@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}MFA Verification | Support LTU{% endblock %}
+
+{% block content %}
+<section class="mfa-card mfa-verify-card" aria-labelledby="mfa-heading">
+    <div class="mfa-heading">
+        <p class="eyebrow">SECURE SIGN-IN</p>
+        <h1 id="mfa-heading">Verify your identity</h1>
+        <p>Open your authenticator app and enter the current six-digit code to continue to Support LTU.</p>
+    </div>
+
+    <form class="mfa-form" method="POST" action="{{ url_for('auth.mfa_verify') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="code">Six-digit authenticator code</label>
+        <input
+            class="mfa-code-input"
+            type="text"
+            id="code"
+            name="code"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            minlength="6"
+            maxlength="6"
+            autocomplete="one-time-code"
+            placeholder="000000"
+            aria-describedby="mfa-code-help"
+            required
+            autofocus
+        >
+        <p class="mfa-help" id="mfa-code-help">Codes refresh periodically. If a code is rejected, wait for the next code and try again.</p>
+        <button class="mfa-primary-button" type="submit">Verify and continue</button>
+    </form>
+
+    <form method="POST" action="{{ url_for('auth.mfa_cancel') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="mfa-secondary-button" type="submit">Cancel and return to login</button>
+    </form>
+</section>
+{% endblock %}

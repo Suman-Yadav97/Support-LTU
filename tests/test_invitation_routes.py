@@ -1,14 +1,16 @@
-
 """HTTP route tests for Support LTU invitation and account activation."""
 
 import base64
 from types import SimpleNamespace
 
+import pyotp
 import pytest
+from sqlalchemy import select
 
 from app import create_app
 from app.extensions import db
 from app.models import Role, User, UserRole
+from app.services.mfa_security import decrypt_totp_secret
 from app.services.email_security import (
     encrypt_email,
     generate_email_lookup_hash,
@@ -31,6 +33,8 @@ def app():
         "EMAIL_ENCRYPTION_KEY": base64.b64encode(b"E" * 32).decode(),
         "EMAIL_LOOKUP_HMAC_KEY": base64.b64encode(b"H" * 32).decode(),
         "EMAIL_ENCRYPTION_KEY_VERSION": "v1",
+        "MFA_ENCRYPTION_KEY": base64.b64encode(b"M" * 32).decode(),
+        "MFA_ENCRYPTION_KEY_VERSION": "v1",
         "OTP_PEPPER": "test-otp-pepper",
         "PRIVACY_NOTICE_VERSION": "1.0-test",
         "SERVER_NAME": "localhost",
@@ -92,18 +96,79 @@ def client(app):
 
 
 def login_as(client, email):
-    """Authenticate through the real application login endpoint."""
+    """Authenticate through the real login and mandatory Admin MFA endpoints.
+
+    Student accounts complete password authentication only. Privileged accounts
+    must enrol in TOTP on first login and verify a fresh code before Flask-Login
+    creates an authenticated session.
+    """
     response = client.post(
         "/login",
         data={
             "email": email,
             "password": TEST_PASSWORD,
         },
+        follow_redirects=False,
     )
 
-    assert response.status_code in (200, 302), (
-        f"Test account login failed for {email}: "
+    assert response.status_code == 302, (
+        f"Password login did not redirect for {email}: "
         f"HTTP {response.status_code}"
+    )
+
+    # Students do not have mandatory MFA and should reach the dashboard.
+    if response.headers.get("Location", "").endswith("/dashboard"):
+        return
+
+    setup_location = response.headers.get("Location", "")
+    assert setup_location.endswith("/mfa/setup"), (
+        f"Unexpected post-password destination for {email}: "
+        f"{setup_location}"
+    )
+
+    setup_response = client.get("/mfa/setup")
+    assert setup_response.status_code == 200, (
+        f"MFA setup page failed for {email}: "
+        f"HTTP {setup_response.status_code}"
+    )
+
+    # The setup page creates the encrypted TOTP record. Decrypt it using the
+    # configured key version, then submit a real time-based one-time password.
+    with client.application.app_context():
+        user = db.session.scalar(
+            select(User).where(
+                User.email_lookup_hash == generate_email_lookup_hash(email)
+            )
+        )
+        assert user is not None, f"Test account not found: {email}"
+
+        mfa_record = user.mfa_record
+        assert mfa_record is not None, (
+            f"MFA setup did not create a record for {email}"
+        )
+
+        secret = decrypt_totp_secret(
+            mfa_record.secret_ciphertext,
+            mfa_record.secret_nonce,
+            mfa_record.key_version,
+        )
+
+    verification_response = client.post(
+        "/mfa/verify",
+        data={"code": pyotp.TOTP(secret).now()},
+        follow_redirects=False,
+    )
+
+    assert verification_response.status_code == 302, (
+        f"MFA verification failed for {email}: "
+        f"HTTP {verification_response.status_code}"
+    )
+
+    assert verification_response.headers.get("Location", "").endswith(
+        "/dashboard"
+    ), (
+        f"MFA verification did not redirect to dashboard for {email}: "
+        f"{verification_response.headers.get('Location', '')}"
     )
 
 
@@ -339,10 +404,89 @@ def test_manage_invitations_requires_login(client):
     assert "/login" in response.headers["Location"]
 
 
+def test_admin_management_page_shows_allowed_roles_and_managed_accounts(
+    client,
+    admin_email,
+):
+    """The management page renders its role options and account context."""
+    login_as(client, admin_email)
+
+    response = client.get("/invitations/manage")
+
+    assert response.status_code == 200
+    assert b'<option value="Student">Student</option>' in response.data
+    assert b'<option value="Staff">Staff</option>' in response.data
+    assert b"student@leedstrinity.ac.uk" in response.data
+    # Admins may not create Admin accounts.
+    assert b'<option value="Admin">Admin</option>' not in response.data
+
+
+def test_resend_form_posts_user_id_to_existing_route(
+    app,
+    client,
+    admin_email,
+    monkeypatch,
+):
+    """The rendered resend form submits the ID expected by its route."""
+    with app.app_context():
+        student_role = db.session.scalar(
+            select(Role).where(Role.name == "Student")
+        )
+        ciphertext, nonce, key_version = encrypt_email(
+            "invitedstudent@leedstrinity.ac.uk"
+        )
+        invited_user = User(
+            email_ciphertext=ciphertext,
+            email_nonce=nonce,
+            email_key_version=key_version,
+            email_lookup_hash=generate_email_lookup_hash(
+                "invitedstudent@leedstrinity.ac.uk"
+            ),
+            password_hash=None,
+            status="INVITED",
+            failed_login_attempts=0,
+        )
+        db.session.add(invited_user)
+        db.session.flush()
+        db.session.add(
+            UserRole(
+                user_id=invited_user.id,
+                role_id=student_role.id,
+                assigned_by=None,
+            )
+        )
+        db.session.commit()
+        invited_user_id = invited_user.id
+
+    login_as(client, admin_email)
+    calls = []
+    monkeypatch.setattr(
+        invitation_routes,
+        "resend_invitation",
+        lambda **kwargs: calls.append(kwargs),
+    )
+
+    page = client.get("/invitations/manage")
+    assert page.status_code == 200
+    assert b"invitedstudent@leedstrinity.ac.uk" in page.data
+    assert b'name="user_id"' in page.data
+    assert f'value="{invited_user_id}"'.encode() in page.data
+    assert b'action="/invitations/manage/resend"' in page.data
+
+    response = client.post(
+        "/invitations/manage/resend",
+        data={"user_id": str(invited_user_id)},
+    )
+
+    assert response.status_code == 302
+    assert calls and calls[0]["user_id"] == invited_user_id
+
+
 def test_student_cannot_manage_invitations(client, student_email):
     """A Student account cannot access administrator invitation functions."""
     login_as(client, student_email)
 
+    # Route authorization must hold even if a user bypasses the admin UI.
     response = client.get("/invitations/manage")
 
     assert response.status_code == 403

@@ -239,22 +239,24 @@ MFA will provide an additional authentication layer.
 
 The agreed initial policy is:
 
-- Students: Optional but encouraged.
+- Students: Password-only for now; optional MFA is a future enhancement.
 - Staff: Mandatory.
 - Admin: Mandatory.
 - Superadmin: Mandatory.
 
-Time-based One-Time Password (TOTP) authentication through a compatible authenticator application will be the preferred initial implementation.
+Staff, Admin and Superadmin accounts use time-based one-time passwords (TOTP) from a compatible authenticator application. A privileged account must enrol before its first successful login and verify a fresh code on subsequent logins.
 
-Users will receive recovery codes when configuring MFA. Recovery codes must be stored securely and should be single-use.
+MFA secrets are encrypted at rest with AES-256-GCM using a dedicated 32-byte key. The application validates the key and active key version during startup. Existing records retain their stored key version; key rotation and multi-version migration remain separate planned work.
 
 Email OTP will not be treated as the sole MFA mechanism because access to the registered email account may itself be compromised.
 
-Sensitive account-security operations will require reauthentication where appropriate.
+The pending MFA session expires after five minutes. TOTP verification accepts the current time step and one adjacent step on either side. A conditional database update consumes each accepted time step once, including when requests arrive concurrently.
 
-Enabling, disabling, resetting or recovering MFA must be recorded in the audit log and may trigger security notifications.
+MFA setup and verification responses are marked no-store. Invalid or replayed codes are limited to five failures in a fixed one-minute window per account, in addition to the existing IP-based route limits. The counter is stored per account, so changing IP addresses does not reset it. A correct, unused TOTP remains valid during the window and clears the counter after successful verification. The account is never locked or disabled by this throttle, so invalid attempts cannot block a legitimate user who has the correct authenticator code.
 
-**Implementation status:** MFA, TOTP enrolment, verification, recovery codes and enforcement by role remain planned and have not yet been implemented.
+MFA account recovery remains administrator-controlled under the agreed recovery procedure. This implementation does not add self-service recovery, reset routes or recovery codes. Student MFA opt-in is also outside the current implementation.
+
+**Implementation status:** Mandatory TOTP enrollment and verification for Staff, Admin and Superadmin are implemented. Encryption configuration checks, atomic replay prevention, short-lived pending sessions, no-store response headers, MFA attempt throttling and audit events for MFA verification outcomes are implemented. Recovery remains administrator-controlled; no self-service reset or recovery-code workflow exists.
 
 ## 6. Failed Login Attempts and Account Lockout
 
@@ -542,7 +544,7 @@ The following controls require further implementation or production configuratio
 - Production HTTPS and secure cookie configuration.
 - Comprehensive security-event audit logging.
 - Role-specific session timeouts and concurrent-session controls.
-- MFA and recovery mechanisms.
+- Administrator-controlled MFA recovery and multi-version key rotation.
 - Password-reset and invitation workflows.
 - Production secrets management and key rotation.
 
@@ -598,7 +600,7 @@ Local development settings must not be treated as production deployment settings
 
 ## 15. Implementation and Testing Status
 
-This section records the actual implementation status of the security controls as of **7 December 2026**.
+This section records the actual implementation status of the security controls as of **14 December 2026**.
 
 ### 15.1 Implemented and Tested
 
@@ -624,10 +626,15 @@ This section records the actual implementation status of the security controls a
 | Automatic handling of expired temporary lockout | Implemented and tested |
 | Failed-attempt counter reset after successful login | Implemented |
 | Server-side session configuration | Implemented |
-| Session identifier regeneration after login | Implemented |
+| Session identifier rotation after successful password verification and after MFA completion | Implemented and tested |
 | Logout session clearing | Implemented and tested |
 | CSRF protection configuration | Implemented |
 | Login-route IP-based rate limiting | Implemented |
+| Dedicated MFA encryption-key validation | Implemented and tested at application startup |
+| AES-256-GCM TOTP secret encryption and key-version check | Implemented and tested |
+| Mandatory TOTP for Staff, Admin and Superadmin | Implemented and tested |
+| Atomic TOTP step consumption and replay rejection | Implemented and tested, including concurrent requests |
+| MFA no-store responses and temporary per-account throttle | Implemented and tested |
 
 ### 15.2 Partially Implemented
 
@@ -636,7 +643,8 @@ This section records the actual implementation status of the security controls a
 | RBAC | Role and user-role models exist, but complete server-side permission enforcement remains outstanding |
 | Session management | Server-side sessions exist, but role-specific idle timeouts, absolute lifetime and comprehensive revocation remain outstanding |
 | Rate limiting | Login-route IP-based limiting exists, but persistent shared storage and combined account/IP controls remain outstanding |
-| Superadmin security | Initial provisioning exists, but MFA, full privileged-operation controls and final-Superadmin protection remain outstanding |
+| Superadmin security | Initial provisioning and mandatory MFA exist; full privileged-operation controls and final-Superadmin protection remain outstanding |
+| MFA | Mandatory TOTP, atomic replay prevention and temporary account-level throttling are implemented; recovery remains administrator-controlled |
 | Email key management | Key version is recorded, but automated key rotation and multi-version migration remain outstanding |
 
 ### 15.3 Planned Features
@@ -648,7 +656,7 @@ The following features have not yet been implemented as complete workflows:
 - Activation OTP generation and verification.
 - Activation authorisation.
 - Password-reset OTP and password-recovery workflow.
-- MFA enrolment, TOTP verification and recovery codes.
+- Administrator-controlled MFA recovery remains an operational procedure; self-service recovery is not implemented.
 - Complete audit logging and security monitoring.
 - Automated security email notifications.
 - Concurrent-session limits and management.
@@ -661,17 +669,19 @@ The following features have not yet been implemented as complete workflows:
 
 The authentication and security implementation has been tested through the project's automated pytest suite.
 
-The latest recorded full test execution on **7 December 2026** was:
+The latest recorded full test execution on **14 December 2026** was:
 
 ```text
 Command:
-python -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q
 
 Result:
-46 passed in 9.00s
+144 passed, 2 warnings in 30.00s
 ```
 
-The suite includes tests covering the implemented application foundation, database models, RBAC models, email-domain validation, security services and authentication routes.
+The full suite completed with no failing tests. Pytest reported two Flask-SQLAlchemy deprecation warnings from `migrations/env.py` using `get_engine()`. This is the latest full-suite result and supersedes the earlier 140-, 118- and 46-test results.
+
+The suite includes tests for MFA startup-key validation, key-version mismatch and ciphertext tampering, the existing one-step TOTP clock window, repeated and concurrent replay prevention, failure throttling across changing IPs, valid-code access during the throttle window, response cache headers, CSRF and IP limits, pre-MFA session-ID rotation and rejection of the prior session ID, pending-session expiry, privileged-role enforcement, login timestamp handling and migration of a fresh temporary database.
 
 The authentication-route tests include:
 
@@ -691,7 +701,7 @@ The following areas still require further testing:
 
 - Complete end-to-end invitation and account-activation workflows.
 - Password-reset and OTP security.
-- MFA enrolment, verification and recovery.
+- MFA recovery remains administrator-controlled; self-service recovery is not implemented. Multi-version key rotation remains unimplemented.
 - Full RBAC enforcement across all application routes.
 - Object-level authorisation and protection against insecure direct-object references.
 - Role-specific session expiry and concurrent-session enforcement.

@@ -1,4 +1,6 @@
 
+import base64
+
 import pytest
 from sqlalchemy.exc import IntegrityError
 
@@ -18,7 +20,10 @@ def app():
     """
     test_config = {
         "TESTING": True,
+        "SECRET_KEY": "test-secret-key",
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "MFA_ENCRYPTION_KEY": base64.b64encode(b"M" * 32).decode(),
+        "MFA_ENCRYPTION_KEY_VERSION": "test-v1",
     }
 
     test_app = create_app(test_config)
@@ -179,6 +184,8 @@ def test_user_role_rejects_nonexistent_user(app):
 
         db.session.add(invalid_assignment)
 
+        # Database foreign-key enforcement protects assignments even when a
+        # caller bypasses route and service validation.
         with pytest.raises(IntegrityError):
             db.session.commit()
 
@@ -199,6 +206,7 @@ def test_role_permission_rejects_nonexistent_permission(app):
 
         db.session.add(invalid_assignment)
 
+        # The mapping must not leave an orphaned permission reference.
         with pytest.raises(IntegrityError):
             db.session.commit()
 

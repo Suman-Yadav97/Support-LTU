@@ -24,8 +24,9 @@ from argon2.exceptions import (
 )
 
 
-# Use the Argon2 library's recommended default security parameters.
-# The encoded hash stores the algorithm parameters and salt.
+# Use Argon2id's recommended defaults. Its memory cost makes large-scale
+# offline guessing more expensive if the password-hash database is exposed.
+# The encoded hash stores the algorithm parameters and a unique salt.
 _password_hasher = PasswordHasher()
 
 

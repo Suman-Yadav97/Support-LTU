@@ -8,6 +8,8 @@ Routes coordinate HTTP requests and keep short-lived activation
 authorisation in the server-side session.
 """
 
+from datetime import datetime, timezone
+
 from flask import (
     Blueprint,
     abort,
@@ -22,7 +24,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import select
 
 from app.extensions import db
-from app.models import Role, UserRole
+from app.models import Invitation, Role, User, UserRole
 from app.services.invitation_service import (
     InvitationError,
     complete_activation,
@@ -32,6 +34,7 @@ from app.services.invitation_service import (
     resend_invitation,
     verify_activation_otp,
 )
+from app.services.email_security import decrypt_email
 
 
 invitations_bp = Blueprint(
@@ -236,6 +239,78 @@ def manage_invitations():
     """Allow authorised administrators to create invited accounts."""
     _require_invitation_manager()
 
+    actor_roles = set(
+        db.session.scalars(
+            select(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == current_user.id)
+        ).all()
+    )
+    # Keep the form and account list within the same role scope as the service.
+    # These display choices are not the authorization boundary: create/resend
+    # still re-check permissions inside invitation_service.
+    manageable_roles = (
+        {"Student", "Staff", "Admin"}
+        if "Superadmin" in actor_roles
+        else {"Student", "Staff"}
+    )
+    allowed_roles = [
+        role for role in ("Student", "Staff", "Admin")
+        if role in manageable_roles
+    ]
+
+    role_rows = db.session.execute(
+        select(UserRole.user_id, Role.name)
+        .join(Role, Role.id == UserRole.role_id)
+    ).all()
+    roles_by_user = {}
+    for user_id, role_name in role_rows:
+        roles_by_user.setdefault(user_id, set()).add(role_name)
+
+    invitations = db.session.scalars(
+        select(Invitation).order_by(
+            Invitation.created_at.desc(),
+            Invitation.id.desc(),
+        )
+    ).all()
+    latest_invitation_by_user = {}
+    for invitation in invitations:
+        latest_invitation_by_user.setdefault(invitation.user_id, invitation)
+
+    now = datetime.now(timezone.utc)
+    accounts = []
+    for account in db.session.scalars(select(User).order_by(User.id)).all():
+        account_roles = roles_by_user.get(account.id, set())
+        if not account_roles or not account_roles.issubset(manageable_roles):
+            continue
+
+        invitation = latest_invitation_by_user.get(account.id)
+        invitation_status = invitation.status if invitation is not None else None
+        if invitation is not None and invitation_status == "PENDING":
+            expires_at = invitation.expires_at
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at <= now:
+                invitation_status = "EXPIRED"
+
+        accounts.append(
+            {
+                "id": account.id,
+                "email": decrypt_email(
+                    account.email_ciphertext,
+                    account.email_nonce,
+                    account.email_key_version,
+                ),
+                "roles": ", ".join(sorted(account_roles)),
+                "status": account.status,
+                "invitation_status": invitation_status,
+                "invitation_expires": (
+                    invitation.expires_at if invitation is not None else None
+                ),
+                "can_resend": account.status == "INVITED",
+            }
+        )
+
     if request.method == "POST":
         email = request.form.get("email", "").strip()
         role_name = request.form.get("role_name", "").strip()
@@ -259,7 +334,11 @@ def manage_invitations():
                 url_for("invitations.manage_invitations")
             )
 
-    return render_template("invitations/manage.html")
+    return render_template(
+        "invitations/manage.html",
+        allowed_roles=allowed_roles,
+        accounts=accounts,
+    )
 
 
 @invitations_bp.route("/manage/resend", methods=["POST"])

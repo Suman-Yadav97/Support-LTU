@@ -15,6 +15,8 @@ class Invitation(db.Model):
 
     __tablename__ = "invitations"
 
+    # Restrict lifecycle values at the database boundary, including writes
+    # that do not pass through invitation_service.
     __table_args__ = (
         CheckConstraint(
             "status IN "
@@ -25,6 +27,7 @@ class Invitation(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
+    # Preserve account history while invitations reference the account.
     user_id = db.Column(
         db.Integer,
         db.ForeignKey("users.id", ondelete="RESTRICT"),
@@ -101,6 +104,8 @@ class EmailVerificationOTP(db.Model):
 
     __tablename__ = "email_verification_otps"
 
+    # These checks enforce the service's OTP limits even if another code path
+    # attempts to write an out-of-range value directly to the database.
     __table_args__ = (
         CheckConstraint(
             "attempts >= 0 AND attempts <= 5",
@@ -127,6 +132,7 @@ class EmailVerificationOTP(db.Model):
 
     invitation_id = db.Column(
         db.Integer,
+        # Keep the invitation while an OTP record refers to its lifecycle.
         db.ForeignKey("invitations.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
@@ -170,6 +176,7 @@ class EmailVerificationOTP(db.Model):
         server_default=func.now(),
     )
 
+    # Verification must reject the code at or after this UTC expiry time.
     expires_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
@@ -217,11 +224,14 @@ class ActivationAuthorisation(db.Model):
 
     invitation_id = db.Column(
         db.Integer,
+        # The invitation must remain available for expiry and single-use checks.
         db.ForeignKey("invitations.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
 
+    # Only the hash is stored; the raw value is a short-lived bearer credential
+    # kept in the activation session and consumed once by the service.
     authorisation_hash = db.Column(
         db.String(64),
         nullable=False,

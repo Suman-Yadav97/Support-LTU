@@ -34,6 +34,10 @@ def app():
             b"H" * 32
         ).decode("ascii"),
         "EMAIL_ENCRYPTION_KEY_VERSION": "v1",
+        "MFA_ENCRYPTION_KEY": base64.b64encode(
+            b"M" * 32
+        ).decode("ascii"),
+        "MFA_ENCRYPTION_KEY_VERSION": "test-v1",
     }
 
     return create_app(test_config)
@@ -46,6 +50,7 @@ def test_password_is_hashed_and_verified(app):
 
         stored_hash = hash_password(password)
 
+        # A database disclosure should not reveal a directly reusable password.
         assert stored_hash != password
         assert verify_password(password, stored_hash) is True
         assert verify_password("Wrong-Password!", stored_hash) is False

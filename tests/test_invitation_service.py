@@ -40,6 +40,8 @@ def app():
         "EMAIL_ENCRYPTION_KEY": base64.b64encode(b"E" * 32).decode(),
         "EMAIL_LOOKUP_HMAC_KEY": base64.b64encode(b"H" * 32).decode(),
         "EMAIL_ENCRYPTION_KEY_VERSION": "v1",
+        "MFA_ENCRYPTION_KEY": base64.b64encode(b"M" * 32).decode(),
+        "MFA_ENCRYPTION_KEY_VERSION": "test-v1",
         "OTP_PEPPER": "test-otp-pepper",
         "PRIVACY_NOTICE_VERSION": "1.0-test",
         "SERVER_NAME": "localhost",
@@ -189,6 +191,8 @@ def test_invitation_token_and_otp_are_not_stored_in_plaintext(
             )
         )
 
+        # The link token is a bearer credential; a database-only leak must not
+        # hand out a usable link. The OTP is low entropy and is separately HMACed.
         assert invitation.token_hash != delivered_invitation["token"]
         assert otp.otp_hash != delivered_invitation["otp"]
         assert len(invitation.token_hash) == 64
@@ -536,7 +540,10 @@ def test_verify_activation_otp_enforces_five_attempts(
     app,
     delivered_invitation,
 ):
-    """The OTP cannot be verified after five failed attempts."""
+    """Five failed guesses consume the attempt budget even with the right OTP.
+
+    This prevents repeated online guessing of a six-digit activation code.
+    """
     with app.app_context():
         invitation = db.session.get(
             Invitation,
@@ -639,7 +646,11 @@ def test_otp_cannot_be_reused(
     app,
     delivered_invitation,
 ):
-    """A consumed OTP cannot issue another activation authorisation."""
+    """A consumed OTP cannot issue another activation authorisation.
+
+    Consumption must be persisted with verification so parallel/repeated
+    submissions cannot mint multiple activation credentials.
+    """
     with app.app_context():
         invitation = db.session.get(
             Invitation,

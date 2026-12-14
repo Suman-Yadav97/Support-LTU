@@ -1,14 +1,16 @@
+
 {% extends "base.html" %}
 
-{% block title %}Manage Invitations | Support LTU{% endblock %}
+{% block title %}Manage Accounts | Support LTU{% endblock %}
 
 {% block content %}
 <main class="auth-container">
     <section class="auth-card">
-        <h1>Invite a user</h1>
-        <p>Create an invitation for a Student or Staff account.</p>
+        <h1>Account management</h1>
+        <p>Create university accounts and manage outstanding invitations.</p>
 
-        <form method="POST">
+        <h2>Create an account</h2>
+        <form method="POST" action="{{ url_for('invitations.manage_invitations') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <div class="form-group">
@@ -27,39 +29,78 @@
                 <label for="role_name">Account role</label>
                 <select id="role_name" name="role_name" required>
                     <option value="">Select a role</option>
-                    <option value="Student">Student</option>
-                    <option value="Staff">Staff</option>
+                    {% for role in allowed_roles %}
+                        <option value="{{ role }}">{{ role }}</option>
+                    {% endfor %}
                 </select>
             </div>
 
-            <button type="submit">Create and send invitation</button>
+            <button type="submit">Create account and send invitation</button>
         </form>
+    </section>
 
-        <hr>
+    <section class="auth-card">
+        <h2>Existing accounts</h2>
 
-        <h2>Resend an invitation</h2>
-        <p>Enter the account ID of an invited user to send a replacement invitation.</p>
-
-        <form
-            method="POST"
-            action="{{ url_for('invitations.resend_user_invitation') }}"
-        >
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-            <div class="form-group">
-                <label for="user_id">Account ID</label>
-                <input
-                    id="user_id"
-                    name="user_id"
-                    type="number"
-                    min="1"
-                    step="1"
-                    required
-                >
+        {% if accounts %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Account ID</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Account status</th>
+                            <th>Invitation status</th>
+                            <th>Invitation expiry</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for account in accounts %}
+                            <tr>
+                                <td>{{ account.id }}</td>
+                                <td>{{ account.email }}</td>
+                                <td>{{ account.roles }}</td>
+                                <td>{{ account.status }}</td>
+                                <td>{{ account.invitation_status }}</td>
+                                <td>
+                                    {% if account.invitation_expires %}
+                                        {{ account.invitation_expires.strftime("%d %b %Y %H:%M UTC") }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if account.can_resend %}
+                                        <form
+                                            method="POST"
+                                            action="{{ url_for('invitations.resend_user_invitation') }}"
+                                        >
+                                            <input
+                                                type="hidden"
+                                                name="csrf_token"
+                                                value="{{ csrf_token() }}"
+                                            >
+                                            <input
+                                                type="hidden"
+                                                name="user_id"
+                                                value="{{ account.id }}"
+                                            >
+                                            <button type="submit">Resend invitation</button>
+                                        </form>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-
-            <button type="submit">Resend invitation</button>
-        </form>
+        {% else %}
+            <p>No accounts are available to display.</p>
+        {% endif %}
     </section>
 </main>
 {% endblock %}

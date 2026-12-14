@@ -1,4 +1,6 @@
 
+import base64
+
 import pytest
 from sqlalchemy.exc import IntegrityError
 
@@ -17,7 +19,10 @@ def app():
     """
     test_config = {
         "TESTING": True,
+        "SECRET_KEY": "test-secret-key",
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "MFA_ENCRYPTION_KEY": base64.b64encode(b"M" * 32).decode(),
+        "MFA_ENCRYPTION_KEY_VERSION": "test-v1",
     }
 
     test_app = create_app(test_config)
@@ -93,6 +98,8 @@ def test_user_rejects_invalid_status(app):
 
         db.session.add(user)
 
+        # The database constraint is the final guard if application checks are
+        # skipped or another code path writes an invalid lifecycle state.
         with pytest.raises(IntegrityError):
             db.session.commit()
 
