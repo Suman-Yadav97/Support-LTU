@@ -41,8 +41,8 @@ The system must also prevent accidental removal or deactivation of the final act
 - The initial Role and UserRole database models have been implemented.
 - The four standard roles are created through the database initialisation command.
 - The initial Superadmin can be provisioned through a restricted Flask CLI command.
-- Complete server-side permission enforcement across application routes remains planned.
-- Protection against removal of the final active Superadmin remains planned.
+- The role-permission ceiling and server-side Access Group checks are implemented for Profile, System Users, Access Groups and Support Requests.
+- Final active Superadmin protection is enforced by account-management actions; broader controls remain necessary as future modules are added.
 
 ## 3. Authentication and Password Security
 
@@ -635,15 +635,20 @@ This section records the actual implementation status of the security controls a
 | Mandatory TOTP for Staff, Admin and Superadmin | Implemented and tested |
 | Atomic TOTP step consumption and replay rejection | Implemented and tested, including concurrent requests |
 | MFA no-store responses and temporary per-account throttle | Implemented and tested |
+| Access Group permission catalog and role ceilings | Implemented and tested |
+| Server-side permissions on implemented portal routes | Implemented and tested |
+| Student ownership and Staff assignment scoping for support cases | Implemented and tested |
+| Soft account deactivation and administrative audit events | Implemented and tested |
+| Support status history with required transition notes | Implemented and tested |
 
 ### 15.2 Partially Implemented
 
 | Security feature | Remaining work |
 |---|---|
-| RBAC | Role and user-role models exist, but complete server-side permission enforcement remains outstanding |
+| RBAC | Portal modules enforce permissions and role ceilings; future routes must use the same policy checks |
 | Session management | Server-side sessions exist, but role-specific idle timeouts, absolute lifetime and comprehensive revocation remain outstanding |
 | Rate limiting | Login-route IP-based limiting exists, but persistent shared storage and combined account/IP controls remain outstanding |
-| Superadmin security | Initial provisioning and mandatory MFA exist; full privileged-operation controls and final-Superadmin protection remain outstanding |
+| Superadmin security | Initial provisioning, mandatory MFA and portal administration protections exist; review remains necessary as future privileged operations are added |
 | MFA | Mandatory TOTP, atomic replay prevention and temporary account-level throttling are implemented; recovery remains administrator-controlled |
 | Email key management | Key version is recorded, but automated key rotation and multi-version migration remain outstanding |
 
@@ -651,17 +656,13 @@ This section records the actual implementation status of the security controls a
 
 The following features have not yet been implemented as complete workflows:
 
-- Student and Staff invitation generation and renewal.
-- Invitation token validation and account activation.
-- Activation OTP generation and verification.
-- Activation authorisation.
 - Password-reset OTP and password-recovery workflow.
 - Administrator-controlled MFA recovery remains an operational procedure; self-service recovery is not implemented.
 - Complete audit logging and security monitoring.
 - Automated security email notifications.
 - Concurrent-session limits and management.
 - Role-specific session timeouts.
-- Complete server-side route and object-level authorisation.
+- Permission checks and object-level authorisation for future modules outside the implemented portal.
 - Secure file-upload validation and storage.
 - Production deployment configuration.
 
@@ -699,11 +700,11 @@ The test suite uses a testing configuration and an isolated database. A passing 
 
 The following areas still require further testing:
 
-- Complete end-to-end invitation and account-activation workflows.
+- Live SMTP delivery against a production mail provider; local development uses Mailpit and automated tests replace SMTP delivery with a test double.
 - Password-reset and OTP security.
 - MFA recovery remains administrator-controlled; self-service recovery is not implemented. Multi-version key rotation remains unimplemented.
-- Full RBAC enforcement across all application routes.
-- Object-level authorisation and protection against insecure direct-object references.
+- Review and extend RBAC when future application modules are introduced.
+- Object-level authorisation testing for future record types.
 - Role-specific session expiry and concurrent-session enforcement.
 - Session revocation after password resets and account changes.
 - Persistent rate-limiting behaviour across application workers.
@@ -725,3 +726,76 @@ A security feature should only be marked as complete when:
 6. Any remaining limitations are clearly recorded.
 
 The implementation status in this document must be updated as features are completed. Planned functionality must not be represented as implemented functionality in the project report or demonstration.
+
+### 15.8 Role-based portal and support request controls
+
+The four fixed roles are unchanged. Access Groups bundle identifiers from a
+fixed permission catalog and may be assigned to roles or individual accounts.
+Role ceilings are seeded through Alembic and are intersected with group
+grants on every permission calculation:
+`(enabled role-group grants UNION enabled user-group grants) INTERSECT fixed-role ceiling`.
+An individual assignment adds access and cannot remove the role baseline.
+Unknown permissions and groups exceeding any assigned role's ceiling are
+rejected.
+
+Admin's personal permission set is distinct from its delegation authority.
+Admin may configure bundles containing its own permitted actions or the
+explicit Staff/Student permission sets, but delegated grants are not added to
+Admin's effective permissions. Admin cannot assign bundles to Admin or
+Superadmin roles or include Superadmin-only system security configuration.
+Superadmin retains the full catalog, and its access is not dependent on a
+mutable group. This includes `support_requests.view_all`; the current case
+routes enforce that permission and audit case changes, but do not yet record
+an audit event for every case read or ask the reader for a purpose. That
+remains a limitation against the broader confidentiality and access-audit
+policy stated earlier in this document.
+
+Profile, user-management, Access Group and support-request routes enforce
+permissions server-side. System-user queries are scoped to the operator's
+permitted roles. User Delete is a soft transition to `DEACTIVATED`; audit and
+case foreign keys are retained. Support-request list and detail queries scope
+Students to their own records, Staff to assigned records, and administrators
+to all records only when their permission grants it. Assignment accepts only
+an active account with the fixed Staff role. Status changes require a note
+and write a chronological history row; staff comments are visible to the
+request owner and authorised caseworkers. Sensitive profile, user, invitation
+and support-request responses use `no-store` cache headers.
+
+The Support LTU security boundary does not encrypt support request details or
+staff comments within SQLite. Filesystem permissions and protected backups
+remain important deployment controls. See the current schema notes in
+[`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) and the role model in
+[`SYSTEM_ARCHITECTURE.md`](SYSTEM_ARCHITECTURE.md).
+
+### 15.7 MFA enrollment and local invitation email
+
+Privileged users receive a locally generated QR code for the `Support LTU`
+TOTP issuer. The provisioning URI is rendered in the application process and
+is not sent to an external QR service. A successful, unused six-digit code is
+still required before MFA becomes enabled. If QR rendering is unavailable, the
+setup page offers the manual secret as a fallback. Cancelling or expiring an
+incomplete setup removes its disabled MFA record; active authenticator records
+are not affected.
+
+Local invitation and verification email can be captured in Mailpit. See
+[`LOCAL_DEVELOPMENT.md`](LOCAL_DEVELOPMENT.md) for the loopback-only Compose
+configuration and SMTP settings. Automated tests stub the delivery boundary,
+including a route-level invitation, OTP, password activation, privacy
+acknowledgement and mandatory Staff MFA flow. A production email provider has
+not been selected.
+
+### 15.8 Fixed-role module availability
+
+The `/settings/manage` route is limited to Admin and Superadmin both by a
+permission check and a fixed-role check. Admin can change Staff and Student
+module availability only; Superadmin can manage all four fixed roles. The
+permission service intersects role and Access Group grants with the fixed role
+ceiling, then removes permissions for disabled modules, so a hidden sidebar
+link cannot leave its endpoints usable. Module identifiers and target roles are
+validated by the service, and successful changes create an audit event.
+Superadmin Settings and System Security access is protected from being turned
+off so the installation retains a way to recover from configuration mistakes.
+
+Admin's authority to configure Staff and Student does not add those delegated
+permissions to Admin's own effective permissions. User groups remain additive
+to role groups and remain bounded by the same role ceiling.

@@ -192,9 +192,13 @@ def test_decryption_rejects_tampered_ciphertext_and_nonce(app):
             decrypt_totp_secret(ciphertext, b"bad-nonce", version)
 
 
-def test_mfa_failure_migration_upgrades_a_fresh_database(tmp_path):
-    """Apply both MFA revisions to an isolated database, not the dev schema."""
-    database_path = tmp_path / "mfa-migration.sqlite"
+def test_all_migrations_upgrade_a_fresh_database(tmp_path):
+    """Apply the full schema and verify role policy seeds on isolated SQLite.
+
+    This catches a migration that creates tables but seeds a broader Admin
+    role than the service-level delegation policy allows.
+    """
+    database_path = tmp_path / "portal-migration.sqlite"
     application = create_app({
         "TESTING": True,
         "SECRET_KEY": "test-secret-key",
@@ -209,13 +213,38 @@ def test_mfa_failure_migration_upgrades_a_fresh_database(tmp_path):
             column["name"]
             for column in inspect(db.engine).get_columns("user_mfa")
         }
+        user_columns = {
+            column["name"]
+            for column in inspect(db.engine).get_columns("users")
+        }
         revision = db.session.execute(
             text("SELECT version_num FROM alembic_version")
         ).scalar_one()
 
         assert "failed_attempts" in columns
         assert "failure_window_started_at" in columns
-        assert revision == "5e8d2f9c41a7"
+        assert {"first_name", "last_name", "contact_number"} <= user_columns
+        assert revision == "a81c6e3f90b2"
+        assert inspect(db.engine).has_table("role_module_access")
+        role_grants = db.session.execute(text(
+            "SELECT roles.name, permissions.name "
+            "FROM role_permissions "
+            "JOIN roles ON roles.id = role_permissions.role_id "
+            "JOIN permissions ON permissions.id = role_permissions.permission_id"
+        )).all()
+        admin_grants = {name for role, name in role_grants if role == "Admin"}
+        superadmin_grants = {name for role, name in role_grants if role == "Superadmin"}
+        assert "support_requests.view_own" not in admin_grants
+        assert "system.security.manage" not in admin_grants
+        assert "settings.manage_role_access" in admin_grants
+        assert "system.security.manage" in superadmin_grants
+        tables = set(inspect(db.engine).get_table_names())
+        assert {
+            "access_groups", "access_group_permissions", "role_access_groups",
+            "user_access_groups", "support_requests",
+            "support_request_comments", "support_request_status_history",
+            "role_module_access",
+        } <= tables
 
         db.session.remove()
         db.drop_all()

@@ -21,11 +21,13 @@ from flask_login import (
 from sqlalchemy import select
 
 from app.extensions import db, limiter
-from app.models import AuditLog, Role, User, UserRole, UserMFA
+from app.models import AuditLog, Role, User, UserRole, UserMFA, SupportRequest
+from app.models.support_request import REQUEST_STATUSES, SUPPORT_TYPES
 from app.services.email_security import generate_email_lookup_hash
 from app.services.password_security import verify_password
 from app.services.mfa_security import (
     create_totp_uri,
+    create_totp_qr_data_uri,
     consume_totp_step,
     decrypt_totp_secret,
     encrypt_totp_secret,
@@ -34,6 +36,8 @@ from app.services.mfa_security import (
     register_mfa_failure,
     verify_totp_code,
 )
+from app.services.support_request_access import visible_support_request_query
+from app.services.access_control import get_effective_permissions
 
 
 auth_bp = Blueprint("auth", __name__)
@@ -140,6 +144,11 @@ def _get_pending_mfa_user():
         return None
 
     if int(time.time()) >= int(expires_at):
+        # An incomplete enrollment is only useful during the five-minute
+        # challenge; remove its encrypted secret so an expired QR cannot be
+        # enrolled later by anyone who retained it.
+        if session.get("pending_mfa_mode") == "setup":
+            _discard_pending_enrollment(user_id)
         _clear_pending_mfa()
         return None
 
@@ -150,6 +159,16 @@ def _get_pending_mfa_user():
         return None
 
     return user
+
+
+def _discard_pending_enrollment(user_id):
+    """Delete only disabled setup credentials; active MFA is never affected."""
+    record = db.session.scalar(
+        select(UserMFA).where(UserMFA.user_id == user_id)
+    )
+    if record is not None and not record.enabled:
+        db.session.delete(record)
+        db.session.commit()
 
 
 def _complete_login(user, regenerate=True):
@@ -250,7 +269,7 @@ def login():
         db.session.commit()
         _complete_login(user, regenerate=False)
 
-        flash("You are successfully signed in.", "success")
+        flash("You are successfully signed in.", "login_success")
         return redirect(url_for("auth.dashboard"))
 
     return render_template("auth/login.html")
@@ -323,10 +342,16 @@ def mfa_setup():
         f"Support LTU account {user.id}",
     )
 
+    try:
+        qr_code_data_uri = create_totp_qr_data_uri(provisioning_uri)
+    except (ImportError, OSError, ValueError):
+        # Keep enrollment available when the optional QR renderer fails.
+        qr_code_data_uri = None
+
     return render_template(
         "auth/mfa_setup.html",
         secret=secret,
-        provisioning_uri=provisioning_uri,
+        qr_code_data_uri=qr_code_data_uri,
     )
 
 
@@ -463,7 +488,7 @@ def mfa_verify():
         db.session.commit()
         _complete_login(user)
 
-        flash("You are successfully signed in.", "success")
+        flash("You are successfully signed in.", "login_success")
         return redirect(url_for("auth.dashboard"))
 
     return render_template("auth/mfa_verify.html")
@@ -472,6 +497,9 @@ def mfa_verify():
 @auth_bp.route("/mfa/cancel", methods=["POST"])
 def mfa_cancel():
     """Cancel an incomplete MFA challenge without authenticating."""
+    user_id = session.get("pending_mfa_user_id")
+    if user_id and session.get("pending_mfa_mode") == "setup":
+        _discard_pending_enrollment(user_id)
     _clear_pending_mfa()
     flash("MFA verification was cancelled. Please sign in again.", "info")
     return redirect(url_for("auth.login"))
@@ -491,14 +519,54 @@ def logout():
 @auth_bp.route("/dashboard")
 @login_required
 def dashboard():
-    """Display the authenticated user's assigned roles."""
+    """Show the account's roles and only support requests within its scope."""
     role_names = db.session.scalars(
         select(Role.name)
         .join(UserRole, UserRole.role_id == Role.id)
         .where(UserRole.user_id == current_user.id)
     ).all()
 
+    # These controls only change the read query. The shared scope helper keeps
+    # counts and rows aligned with the authorization used by case endpoints.
+    status_filter = request.args.get("support_status", "").strip()
+    if status_filter not in REQUEST_STATUSES:
+        status_filter = ""
+    requested_size = request.args.get("total_support", "all").strip().lower()
+    page_size = requested_size if requested_size in {"10", "25", "50", "all"} else "all"
+    current_permissions = get_effective_permissions(current_user.id)
+    can_view_support = bool(current_permissions & {
+        "support_requests.view_all", "support_requests.view_assigned",
+        "support_requests.view_own",
+    })
+    total = 0
+    requests = []
+    if can_view_support:
+        query = visible_support_request_query(current_user.id)
+        if status_filter:
+            query = query.where(SupportRequest.status == status_filter)
+        total = db.session.scalar(
+            select(db.func.count()).select_from(query.subquery())
+        ) or 0
+        records_query = query.order_by(SupportRequest.created_at.desc(), SupportRequest.id.desc())
+        if page_size != "all":
+            records_query = records_query.limit(int(page_size))
+        requests = [
+            {
+                "id": record.id,
+                "type": SUPPORT_TYPES[record.support_type],
+                "status": record.status,
+            }
+            for record in db.session.scalars(records_query).all()
+        ]
+
     return render_template(
         "dashboard.html",
         role_names=role_names,
+        is_superadmin="Superadmin" in role_names,
+        support_requests=requests,
+        support_request_total=total,
+        support_statuses=REQUEST_STATUSES,
+        support_status_filter=status_filter,
+        total_support_filter=page_size,
+        can_view_support=can_view_support,
     )

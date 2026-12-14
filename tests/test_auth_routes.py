@@ -180,6 +180,7 @@ def test_active_student_can_login(app, client):
 
     assert response.status_code == 200
     assert b"You are successfully signed in." in response.data
+    assert b"data-login-toast" in response.data
     assert b"Student" in response.data
     assert (
         b"Access your student support workspace to manage support requests, "
@@ -202,6 +203,32 @@ def test_active_student_can_login(app, client):
             )
         )
         assert user.last_login_at is not None
+
+    # Flash messages are consumed by the response, so refreshing the page
+    # cannot replay a previous login confirmation.
+    assert b"You are successfully signed in." not in client.get("/dashboard").data
+    assert b"You are successfully signed in." not in client.get("/dashboard").data
+
+
+def test_superadmin_dashboard_hides_account_id_and_roles(app, client):
+    user_id = create_test_user(
+        app,
+        email="superadmin@leedstrinity.ac.uk",
+        role_name="Superadmin",
+    )
+    login_response = client.post(
+        "/login",
+        data={"email": "superadmin@leedstrinity.ac.uk", "password": "SecurePassword123!"},
+    )
+    assert login_response.headers["Location"].endswith("/mfa/setup")
+    assert client.get("/mfa/setup").status_code == 200
+    secret = get_user_totp_secret(app, user_id)
+    client.post("/mfa/verify", data={"code": pyotp.TOTP(secret).now()})
+    page = client.get("/dashboard")
+    assert b"SuperAdmin Dashboard" in page.data
+    assert b"Account ID" not in page.data
+    assert b"Assigned role(s)" not in page.data
+    assert f"<dd>{user_id}</dd>".encode() not in page.data
 
 
 def test_privileged_user_must_complete_mfa_before_dashboard(app, client):
@@ -531,7 +558,7 @@ def test_correct_totp_is_not_denied_during_account_failure_window(app, client):
 
 
 def test_pending_mfa_session_expires_at_deadline(app, client, monkeypatch):
-    create_test_user(
+    user_id = create_test_user(
         app,
         email="admin@leedstrinity.ac.uk",
         role_name="Admin",
@@ -553,6 +580,8 @@ def test_pending_mfa_session_expires_at_deadline(app, client, monkeypatch):
     assert expired.status_code == 302
     assert expired.headers["Location"].endswith("/login")
     assert client.get("/dashboard").status_code == 302
+    with app.app_context():
+        assert db.session.query(UserMFA).filter_by(user_id=user_id).first() is None
 
 
 def test_cancelled_mfa_challenge_does_not_update_login_timestamp(app, client):
@@ -575,6 +604,21 @@ def test_cancelled_mfa_challenge_does_not_update_login_timestamp(app, client):
     assert client.get("/dashboard").status_code == 302
     with app.app_context():
         assert db.session.get(User, user_id).last_login_at is None
+        assert db.session.query(UserMFA).filter_by(user_id=user_id).first() is None
+
+
+def test_mfa_setup_shows_local_qr_and_hides_manual_secret_by_default(app, client):
+    user_id = create_test_user(
+        app,
+        email="staff@leedstrinity.ac.uk",
+        role_name="Staff",
+    )
+    begin_privileged_enrolment(client, "staff@leedstrinity.ac.uk")
+    secret = get_user_totp_secret(app, user_id)
+    page = client.get("/mfa/setup")
+    assert b"data:image/svg+xml;base64," in page.data
+    assert b"QR scanning is unavailable?" not in page.data
+    assert secret.encode() not in page.data
 
 
 def test_mfa_post_requires_csrf_token(app, client):

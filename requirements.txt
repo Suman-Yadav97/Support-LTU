@@ -36,3 +36,4 @@ wrapt==2.5.2
 WTForms==3.3.2
 
 pyotp==2.12.5
+qrcode==8.2

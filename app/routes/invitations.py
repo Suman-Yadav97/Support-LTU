@@ -35,6 +35,8 @@ from app.services.invitation_service import (
     verify_activation_otp,
 )
 from app.services.email_security import decrypt_email
+from app.services.access_control import require_permission
+from app.services.user_display import get_display_name
 
 
 invitations_bp = Blueprint(
@@ -43,8 +45,17 @@ invitations_bp = Blueprint(
     url_prefix="/invitations",
 )
 
+
+@invitations_bp.after_request
+def prevent_invitation_data_caching(response):
+    response.headers["Cache-Control"] = "no-store, no-cache, private"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
 ACTIVATION_SESSION_ID = "activation_invitation_id"
 ACTIVATION_SESSION_AUTH = "activation_authorisation"
+ACCOUNT_PAGE_SIZE = 25
+ACCOUNT_STATUSES = ("INVITED", "ACTIVE", "LOCKED", "DISABLED", "DEACTIVATED")
 
 
 def _client_ip():
@@ -235,6 +246,7 @@ def activate_invitation(token):
 
 @invitations_bp.route("/manage", methods=["GET", "POST"])
 @login_required
+@require_permission("system_users.view")
 def manage_invitations():
     """Allow authorised administrators to create invited accounts."""
     _require_invitation_manager()
@@ -263,9 +275,9 @@ def manage_invitations():
         select(UserRole.user_id, Role.name)
         .join(Role, Role.id == UserRole.role_id)
     ).all()
-    roles_by_user = {}
+    role_sets_by_user = {}
     for user_id, role_name in role_rows:
-        roles_by_user.setdefault(user_id, set()).add(role_name)
+        role_sets_by_user.setdefault(user_id, set()).add(role_name)
 
     invitations = db.session.scalars(
         select(Invitation).order_by(
@@ -278,10 +290,16 @@ def manage_invitations():
         latest_invitation_by_user.setdefault(invitation.user_id, invitation)
 
     now = datetime.now(timezone.utc)
-    accounts = []
+    account_rows = []
+    account_q = request.args.get("account_q", "").strip()[:80]
+    account_status = request.args.get("account_status", "").strip().upper()
+    if account_status not in ACCOUNT_STATUSES:
+        account_status = ""
     for account in db.session.scalars(select(User).order_by(User.id)).all():
-        account_roles = roles_by_user.get(account.id, set())
-        if not account_roles or not account_roles.issubset(manageable_roles):
+        account_roles = role_sets_by_user.get(account.id, set())
+        # Malformed multi-role assignments are excluded rather than displayed
+        # under an arbitrary role that could exceed this actor's account scope.
+        if len(account_roles) != 1 or not account_roles.issubset(manageable_roles):
             continue
 
         invitation = latest_invitation_by_user.get(account.id)
@@ -293,14 +311,20 @@ def manage_invitations():
             if expires_at <= now:
                 invitation_status = "EXPIRED"
 
-        accounts.append(
-            {
+        email = decrypt_email(
+            account.email_ciphertext,
+            account.email_nonce,
+            account.email_key_version,
+        )
+        display_name = get_display_name(account, email)
+        if account_q and account_q.casefold() not in display_name.casefold():
+            continue
+        if account_status and account.status != account_status:
+            continue
+        account_rows.append({
                 "id": account.id,
-                "email": decrypt_email(
-                    account.email_ciphertext,
-                    account.email_nonce,
-                    account.email_key_version,
-                ),
+                "name": display_name,
+                "email": email,
                 "roles": ", ".join(sorted(account_roles)),
                 "status": account.status,
                 "invitation_status": invitation_status,
@@ -308,19 +332,28 @@ def manage_invitations():
                     invitation.expires_at if invitation is not None else None
                 ),
                 "can_resend": account.status == "INVITED",
-            }
-        )
+            })
+
+    account_page = max(request.args.get("account_page", 1, type=int) or 1, 1)
+    account_total = len(account_rows)
+    accounts = account_rows[(account_page - 1) * ACCOUNT_PAGE_SIZE:account_page * ACCOUNT_PAGE_SIZE]
 
     if request.method == "POST":
         email = request.form.get("email", "").strip()
         role_name = request.form.get("role_name", "").strip()
+        first_name = request.form.get("first_name", "").strip()
+        last_name = request.form.get("last_name", "").strip()
 
         try:
+            if not first_name or not last_name:
+                raise InvitationError("First and last name are required.")
             user_id = create_invitation(
                 email=email,
                 role_name=role_name,
                 actor=current_user,
                 ip_address=_client_ip(),
+                first_name=first_name,
+                last_name=last_name,
             )
         except InvitationError as error:
             flash(str(error), "error")
@@ -338,6 +371,11 @@ def manage_invitations():
         "invitations/manage.html",
         allowed_roles=allowed_roles,
         accounts=accounts,
+        account_q=account_q,
+        account_status=account_status,
+        account_statuses=ACCOUNT_STATUSES,
+        account_page=account_page,
+        account_pages=max((account_total + ACCOUNT_PAGE_SIZE - 1) // ACCOUNT_PAGE_SIZE, 1),
     )
 
 

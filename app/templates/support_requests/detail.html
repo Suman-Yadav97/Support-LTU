@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Support Request {{ request_record.id }} | Support LTU{% endblock %}
+{% block content %}
+<section class="page-heading"><p class="eyebrow">STUDENT SUPPORT · REQUEST {{ request_record.id }}</p><h1>{{ support_type }}</h1><p>Status: <strong>{{ request_record.status }}</strong></p></section>
+<section class="panel request-details">
+    <dl class="profile-details">
+        <div><dt>Student</dt><dd>{{ student_name }}</dd></div><div><dt>Student email</dt><dd>{{ student_email }}</dd></div>
+        <div><dt>Assigned staff member</dt><dd>{{ assigned_name }}</dd></div><div><dt>Submitted</dt><dd>{{ request_record.created_at.strftime('%d %b %Y %H:%M UTC') }}</dd></div>
+        <div class="full-row"><dt>Original request</dt><dd class="request-body">{{ request_record.details }}</dd></div>
+    </dl>
+</section>
+
+{% if can_assign %}<section class="panel"><h2>Assign staff member</h2><form method="POST" action="{{ url_for('support_requests.assign_request', request_id=request_record.id) }}" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="staff-user">Staff</label><select id="staff-user" name="staff_user_id" required><option value="">Choose staff</option>{% for staff in staff_accounts %}<option value="{{ staff.id }}" {% if request_record.assigned_staff_id == staff.id %}selected{% endif %}>{{ staff_names[staff.id] }}</option>{% endfor %}</select><button type="submit">Assign</button></form></section>{% endif %}
+
+{% if can_change_status %}<section class="panel"><h2>Update status</h2><form method="POST" action="{{ url_for('support_requests.change_status', request_id=request_record.id) }}" class="stacked-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="new-status">New status</label><select id="new-status" name="status" required>{% for status in statuses %}<option value="{{ status }}" {% if request_record.status == status %}disabled{% endif %}>{{ status }}</option>{% endfor %}</select><label for="status-comment">Comment explaining the change</label><textarea id="status-comment" name="comment" minlength="3" maxlength="1000" rows="3" required></textarea><button type="submit">Save status</button></form></section>{% endif %}
+
+{# Request owners can read staff comments on their cases; the scoped detail route authorizes access first. #}
+<section class="panel"><h2>Staff comments</h2>
+    {% if request_record.comments %}<ol class="timeline">{% for comment in request_record.comments %}<li><div><strong>{{ case_person_names.get(comment.author_user_id, 'Account') }}</strong><time datetime="{{ comment.created_at.isoformat() }}">{{ comment.created_at.strftime('%d %b %Y %H:%M UTC') }}</time></div><p>{{ comment.body }}</p></li>{% endfor %}</ol>{% else %}<p class="muted-text">No staff comments yet.</p>{% endif %}
+    {% if can_comment %}<form method="POST" action="{{ url_for('support_requests.add_comment', request_id=request_record.id) }}" class="stacked-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="staff-comment">Add a staff comment</label><textarea id="staff-comment" name="comment" maxlength="5000" rows="4" required></textarea><button type="submit">Add comment</button></form>{% endif %}
+</section>
+
+<section class="panel"><h2>Status history</h2>{% if request_record.history %}<ol class="timeline">{% for event in request_record.history %}<li><div><strong>{% if event.previous_status %}{{ event.previous_status }} → {% endif %}{{ event.new_status }}</strong><time datetime="{{ event.created_at.isoformat() }}">{{ event.created_at.strftime('%d %b %Y %H:%M UTC') }}</time></div><p>{{ event.comment }}</p><small>Recorded by {{ case_person_names.get(event.actor_user_id, 'Account') }}</small></li>{% endfor %}</ol>{% else %}<p class="muted-text">No status history.</p>{% endif %}</section>
+{% endblock %}

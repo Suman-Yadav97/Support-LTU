@@ -71,9 +71,10 @@ def setup_accounts(app):
         admin_role = Role(name="Admin")
         student_role = Role(name="Student")
         staff_role = Role(name="Staff")
+        superadmin_role = Role(name="Superadmin")
 
         db.session.add_all(
-            [admin_role, student_role, staff_role]
+            [admin_role, student_role, staff_role, superadmin_role]
         )
         db.session.flush()
 
@@ -99,6 +100,8 @@ def setup_accounts(app):
         )
 
         db.session.commit()
+        from app.services.access_control import seed_access_control
+        seed_access_control()
 
         return {
             "admin_id": admin.id,
@@ -294,7 +297,6 @@ def test_invitation_email_failure_leaves_account_invited(
                 )
             )
         )
-
         assert user is not None
         assert user.status == "INVITED"
         assert user.password_hash is None
@@ -305,8 +307,31 @@ def test_invitation_email_failure_leaves_account_invited(
                 Invitation.status == "PENDING",
             )
         )
-
         assert pending_invitation is not None
+
+
+def test_invitation_names_accept_letters_and_numbers_but_reject_markup(
+    app,
+    setup_accounts,
+    monkeypatch,
+):
+    # Names are user supplied and later rendered in account tables, so normal
+    # letters and digits are accepted while markup-like punctuation is rejected.
+    monkeypatch.setattr(service, "_deliver_invitation", lambda *args, **kwargs: None)
+    with app.app_context():
+        admin = db.session.get(User, setup_accounts["admin_id"])
+        user_id = service.create_invitation(
+            "student42@leedstrinity.ac.uk", "Student", admin,
+            first_name="Student42", last_name="LTU7",
+        )
+        invited = db.session.get(User, user_id)
+        assert (invited.first_name, invited.last_name) == ("Student42", "LTU7")
+
+        with pytest.raises(service.InvitationError, match="letters, numbers"):
+            service.create_invitation(
+                "student43@leedstrinity.ac.uk", "Student", admin,
+                first_name="<script>", last_name="Student",
+            )
 
 
 def test_get_pending_invitation_rejects_invalid_token(app):

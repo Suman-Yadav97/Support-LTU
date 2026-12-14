@@ -8,7 +8,7 @@ The system will provide a centralised platform for Students, Staff, Admin and Su
 
 The architecture is designed to be modular, maintainable, secure and extensible. Individual components will be developed incrementally so that future changes can be introduced without requiring major restructuring.
 
-This document describes the intended system architecture. It distinguishes the initial application foundation from features that remain planned for implementation.
+This document records the current application architecture and identifies features that remain planned for implementation.
 
 ## 2. Architectural Approach
 
@@ -649,7 +649,7 @@ Recovery and maintenance procedures.
 
 15. Current Implementation Status
 
-The following foundation components have been implemented:
+The following application and portal components have been implemented:
 
 Flask application factory.
 
@@ -665,21 +665,21 @@ Application entry point.
 
 Initial automated application tests.
 
-Initial project documentation.
+Invitation onboarding, Argon2id password authentication, encrypted email storage and required TOTP MFA for privileged roles.
 
-The following architectural components are designed but have not yet been fully implemented:
+Four fixed roles, bounded Access Groups and server-side permission checks for the implemented portal modules.
 
-Authentication and account activation.
+Profile and System Users management, student support requests, staff assignment, comments and audited status history.
 
-Password hashing and recovery.
+Alembic-managed SQLite schema evolution and local Mailpit development delivery.
 
-Email encryption.
+The following architectural components remain planned or partial:
 
-Role-based access control.
+Password recovery and self-service MFA recovery.
 
-MFA.
+Concurrent-session management and role-specific session timeouts.
 
-Server-side session enforcement and concurrent session control.
+MongoDB content services, file management, notifications and production deployment infrastructure.
 
 User and support-case management.
 
@@ -710,3 +710,56 @@ database changes to be reviewed before application.
 The initial database migration was successfully generated and
 applied on 9 December 2026.
 The architecture will be refined as implementation and testing reveal additional requirements. Any changes must be reflected in the relevant project documentation.
+
+## Current role-based portal implementation
+
+The four system roles remain fixed: Superadmin, Admin, Staff and Student.
+Access Groups are permission bundles, not roles. A migration-seeded
+`RolePermission` mapping is the immutable-by-application role ceiling. The
+effective permissions for an ordinary account are the union of permissions in
+enabled groups assigned to its role and user, intersected with that role's
+ceiling: `(role-group grants UNION user-group grants) INTERSECT fixed-role ceiling`. An
+individual assignment adds a grant without replacing the role baseline.
+Superadmin permissions come from the Superadmin ceiling and cannot be removed
+by changing an Access Group. The application fails closed for accounts with
+zero, multiple, or unknown roles.
+
+Admin's personal permissions are separate from its delegation authority. The
+Admin role ceiling grants Admin's own user, casework and settings actions;
+separate delegation checks allow configuration only within the Staff and
+Student permission ceilings. Those delegated grants are not added to Admin's
+own effective permissions, and group assignment routes restrict Admin to
+Staff and Student targets. Superadmin retains the full catalog, including
+system-wide security configuration.
+
+The browser navigation uses those effective permissions to show Profile,
+System Users, Support Requests and Settings. This is presentation only: each
+route checks the same permission server-side, and support-request routes add
+ownership or assignment filters to every object lookup.
+
+Support request data is stored in SQLite with separate tables for original
+requests, staff comments and status history. Student requests and their
+comments are visible to their owner, Staff only to the assigned staff member,
+Admin to all requests when its permission grants access, and Superadmin to all
+requests through its system-wide permission set.
+Every status transition requires a comment and creates a history row. Account
+deletion is represented by `DEACTIVATED`; user records are retained so audit
+and foreign-key history remain intact.
+
+Schema revision `7d2c91a4b6e8` adds profile identity fields, Access Groups and
+support requests. Revision `a81c6e3f90b2` adds the role module availability
+table and its initial states. Apply all migrations with `flask db upgrade`
+before seeding any legacy installation with `flask init-db`.
+# Role module availability
+
+`RoleModuleAccess` stores one enabled/disabled value for each fixed role and module. Effective permissions are computed from the role and assigned Access Groups, intersected with the fixed role ceiling, then filtered by the role's enabled modules. A disabled module therefore removes both its navigation permissions and its endpoint permissions.
+
+Admin can change module availability for Staff and Student. Superadmin can change it for all four fixed roles. Admin's delegation authority does not add delegated permissions to Admin's own grants. Superadmin's Settings and System Security modules are protected as recovery controls. Successful changes are recorded in `AuditLog`.
+
+## Dashboard request visibility
+
+The dashboard and Support Requests list share the same SQL visibility helper: broad view permission, assigned Staff scope, or own Student scope. Status and result-limit controls are applied after that scope, so dashboard counts cannot include cases hidden from the current account. Filters use GET requests and do not change case records.
+
+## Identity display
+
+Portal name labels use the local part of an LTU email address where the address uses the university domain. This is a presentation rule only; existing first and last name values are preserved.

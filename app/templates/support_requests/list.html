@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Support Requests | Support LTU{% endblock %}
+{% block content %}
+<section class="page-heading"><p class="eyebrow">STUDENT SUPPORT</p><h1>Support Requests</h1><p>Requests available to your account are shown below.</p></section>
+<section class="panel">
+    <div class="toolbar"><span></span><div class="toolbar-actions"><button type="button" class="secondary-button" onclick="document.getElementById('request-filter-dialog').showModal()">Filter</button>{% if can_submit %}<a class="button-link" href="{{ url_for('support_requests.create_request') }}">New request</a>{% endif %}</div></div>
+    <dialog class="filter-dialog" id="request-filter-dialog" aria-labelledby="request-filter-heading">
+        <form method="GET" class="filter-dialog-form">
+            <h2 id="request-filter-heading">Filter support requests</h2>
+            <label for="request-status">Status</label>
+            <select id="request-status" name="status"><option value="">All statuses</option>{% for option in statuses %}<option value="{{ option }}" {% if status_filter == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select>
+            <div class="filter-dialog-actions"><button type="submit" class="button-link">Search</button><button type="button" class="secondary-button" data-filter-cancel>Cancel</button></div>
+        </form>
+    </dialog>
+    {% if requests %}<div class="table-responsive"><table>
+        <thead><tr><th>Support type</th><th>Student</th><th>Student email</th><th>Status</th><th></th></tr></thead>
+        <tbody>{% for item in requests %}<tr><td>{{ item.type }}</td><td>{{ item.student_name }}</td><td>{{ item.student_email }}</td><td>{{ item.status }}</td><td><a class="button-link secondary-link" href="{{ url_for('support_requests.detail', request_id=item.id) }}">Open ⋮</a></td></tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="empty-state">No Records Found</p>{% endif %}
+    {% if pages > 1 %}<nav class="pagination" aria-label="Support request pages">{% if page > 1 %}<a href="{{ url_for('support_requests.list_requests', status=status_filter, page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="{{ url_for('support_requests.list_requests', status=status_filter, page=page+1) }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+<script>
+// Closing the dialog resets unsubmitted choices; only Search changes the server-side query.
+document.querySelectorAll("[data-filter-cancel]").forEach(function (button) {
+    button.addEventListener("click", function () {
+        const dialog = button.closest("dialog");
+        dialog.querySelector("form").reset();
+        dialog.close();
+    });
+});
+</script>
+{% endblock %}

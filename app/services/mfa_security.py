@@ -1,4 +1,5 @@
 import base64
+from io import BytesIO
 import os
 import re
 import time
@@ -6,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 from math import ceil
 
 import pyotp
+import qrcode
+import qrcode.image.svg
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from flask import current_app
@@ -264,6 +267,20 @@ def create_totp_uri(secret, account_name):
         name=account_name,
         issuer_name="Support LTU",
     )
+
+
+def create_totp_qr_data_uri(provisioning_uri):
+    """Render the provisioning URI locally so the secret never reaches a QR API."""
+    image = qrcode.make(
+        provisioning_uri,
+        image_factory=qrcode.image.svg.SvgPathImage,
+        box_size=6,
+        border=4,
+    )
+    output = BytesIO()
+    image.save(output)
+    encoded = base64.b64encode(output.getvalue()).decode("ascii")
+    return f"data:image/svg+xml;base64,{encoded}"
 
 
 def verify_totp_code(secret, code, last_verified_step=None):

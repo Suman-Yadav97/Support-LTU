@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Profile | Support LTU{% endblock %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow">YOUR ACCOUNT</p>
+    <h1>Profile</h1>
+    <p>Your Support LTU account details.</p>
+</section>
+<section class="panel profile-panel" aria-labelledby="profile-heading">
+    <h2 id="profile-heading">Personal information</h2>
+    <dl class="profile-details">
+        <div><dt>Name</dt><dd>{{ name }}</dd></div>
+        <div><dt>Account ID</dt><dd>{{ current_user.id }}</dd></div>
+        <div><dt>University email</dt><dd>{{ email }}</dd></div>
+        <div><dt>System role</dt><dd>{{ roles|join(', ') or 'Not assigned' }}</dd></div>
+        <div><dt>Account status</dt><dd>{{ current_user.status }}</dd></div>
+    </dl>
+</section>
+{% endblock %}

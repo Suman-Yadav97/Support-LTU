@@ -17,6 +17,7 @@ from app.services.email_security import (
 )
 from app.services.password_security import hash_password
 from app.routes import invitations as invitation_routes
+from app.services import invitation_service
 
 
 TEST_PASSWORD = "SecurePassword123!"
@@ -47,12 +48,15 @@ def app():
 
         admin_role = Role(name="Admin")
         student_role = Role(name="Student")
-        db.session.add_all([admin_role, student_role])
+        staff_role = Role(name="Staff")
+        superadmin_role = Role(name="Superadmin")
+        db.session.add_all([admin_role, student_role, staff_role, superadmin_role])
         db.session.flush()
 
         accounts = (
             ("admin@leedstrinity.ac.uk", admin_role),
             ("student@leedstrinity.ac.uk", student_role),
+            ("superadmin@leedstrinity.ac.uk", superadmin_role),
         )
 
         for email, role in accounts:
@@ -80,6 +84,8 @@ def app():
             )
 
         db.session.commit()
+        from app.services.access_control import seed_access_control
+        seed_access_control()
 
     yield application
 
@@ -501,6 +507,106 @@ def test_admin_can_view_invitation_management(client, admin_email):
     assert response.status_code == 200
 
 
+def test_superadmin_can_invite_admin(client, monkeypatch):
+    """The Superadmin role may assign Admin, while route checks still apply."""
+    login_as(client, "superadmin@leedstrinity.ac.uk")
+    page = client.get("/invitations/manage")
+    assert page.status_code == 200
+    assert b'<option value="Admin">Admin</option>' in page.data
+
+    calls = {}
+
+    def fake_create_invitation(**kwargs):
+        calls["email"] = kwargs["email"]
+        calls["role_name"] = kwargs["role_name"]
+        return 43
+
+    monkeypatch.setattr(invitation_routes, "create_invitation", fake_create_invitation)
+    response = client.post(
+        "/invitations/manage",
+        data={
+            "email": "new.admin@leedstrinity.ac.uk",
+            "role_name": "Admin",
+            "first_name": "New",
+            "last_name": "Administrator",
+        },
+    )
+    assert response.status_code == 302
+    assert calls == {"email": "new.admin@leedstrinity.ac.uk", "role_name": "Admin"}
+
+
+def test_staff_invitation_activation_then_required_mfa(app, client, monkeypatch):
+    """An invitee completes email verification and password setup before MFA login."""
+    login_as(client, "admin@leedstrinity.ac.uk")
+    delivered = {}
+
+    def capture_delivery(user, raw_token, otp):
+        delivered.update(token=raw_token, otp=otp)
+
+    monkeypatch.setattr(invitation_service, "_deliver_invitation", capture_delivery)
+    created = client.post(
+        "/invitations/manage",
+        data={"email": "new.staff@leedstrinity.ac.uk", "role_name": "Staff", "first_name": "New", "last_name": "Staff"},
+    )
+    assert created.status_code == 302
+    assert delivered["token"]
+    assert delivered["otp"]
+    client.post("/logout")
+
+    # Verify the separate emailed code before the server will accept a password.
+    accept_url = f"/invitations/{delivered['token']}"
+    page = client.get(accept_url)
+    assert page.status_code == 200
+    verified = client.post(accept_url, data={"otp": delivered["otp"]})
+    assert verified.status_code == 302
+
+    activated = client.post(
+        f"{accept_url}/activate",
+        data={
+            "password": TEST_PASSWORD,
+            "confirm_password": TEST_PASSWORD,
+            "privacy_acknowledged": "yes",
+        },
+    )
+    assert activated.status_code == 302
+
+    with app.app_context():
+        user = db.session.scalar(
+            select(User).where(
+                User.email_lookup_hash
+                == generate_email_lookup_hash("new.staff@leedstrinity.ac.uk")
+            )
+        )
+        assert user is not None
+        assert user.status == "ACTIVE"
+
+    # Activation alone creates no authenticated session; the Staff member must
+    # enrol and verify a fresh TOTP before the dashboard becomes available.
+    login = client.post(
+        "/login",
+        data={"email": "new.staff@leedstrinity.ac.uk", "password": TEST_PASSWORD},
+    )
+    assert login.headers["Location"].endswith("/mfa/setup")
+    assert client.get("/dashboard").status_code == 302
+    assert client.get("/mfa/setup").status_code == 200
+    with app.app_context():
+        user = db.session.scalar(
+            select(User).where(
+                User.email_lookup_hash
+                == generate_email_lookup_hash("new.staff@leedstrinity.ac.uk")
+            )
+        )
+        secret = decrypt_totp_secret(
+            user.mfa_record.secret_ciphertext,
+            user.mfa_record.secret_nonce,
+            user.mfa_record.key_version,
+        )
+    mfa = client.post("/mfa/verify", data={"code": pyotp.TOTP(secret).now()})
+    assert mfa.status_code == 302
+    assert mfa.headers["Location"].endswith("/dashboard")
+    assert client.get("/dashboard").status_code == 200
+
+
 def test_admin_can_create_invitation(
     client,
     admin_email,
@@ -527,6 +633,8 @@ def test_admin_can_create_invitation(
         data={
             "email": "newstudent@leedstrinity.ac.uk",
             "role_name": "Student",
+            "first_name": "New",
+            "last_name": "Student",
         },
     )
 

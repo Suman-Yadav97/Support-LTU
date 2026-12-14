@@ -5,13 +5,22 @@
 
 {% block content %}
 <main class="auth-container">
-    <section class="auth-card">
+    {% if can_access('system_users.invite') %}<section class="auth-card">
         <h1>Account management</h1>
-        <p>Create university accounts and manage outstanding invitations.</p>
 
         <h2>Create an account</h2>
         <form method="POST" action="{{ url_for('invitations.manage_invitations') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="first_name">First name</label>
+                <input id="first_name" name="first_name" maxlength="80" autocomplete="given-name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="last_name">Last name</label>
+                <input id="last_name" name="last_name" maxlength="80" autocomplete="family-name" required>
+            </div>
 
             <div class="form-group">
                 <label for="email">University email address</label>
@@ -35,12 +44,19 @@
                 </select>
             </div>
 
-            <button type="submit">Create account and send invitation</button>
+            <div class="invite-form-actions">
+                <button type="submit" class="button-link">Create account and send invitation</button>
+            </div>
         </form>
-    </section>
+    </section>{% endif %}
 
     <section class="auth-card">
         <h2>Existing accounts</h2>
+        <form method="GET" class="account-filter-form" aria-label="Search and filter existing accounts">
+            <div class="form-group"><label for="account-search">Name</label><input id="account-search" type="search" name="account_q" value="{{ account_q }}" maxlength="80" placeholder="Search by name"></div>
+            <div class="form-group"><label for="account-status">Status</label><select id="account-status" name="account_status"><option value="">All statuses</option>{% for option in account_statuses %}<option value="{{ option }}" {% if account_status == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></div>
+            <button type="submit" class="secondary-button">Search</button>
+        </form>
 
         {% if accounts %}
             <div class="table-responsive">
@@ -48,6 +64,7 @@
                     <thead>
                         <tr>
                             <th>Account ID</th>
+                            <th>Name</th>
                             <th>Email</th>
                             <th>Role</th>
                             <th>Account status</th>
@@ -60,6 +77,7 @@
                         {% for account in accounts %}
                             <tr>
                                 <td>{{ account.id }}</td>
+                                <td>{{ account.name }}</td>
                                 <td>{{ account.email }}</td>
                                 <td>{{ account.roles }}</td>
                                 <td>{{ account.status }}</td>
@@ -72,7 +90,7 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    {% if account.can_resend %}
+                                    {% if account.can_resend and can_access('system_users.resend_invitation') %}
                                         <form
                                             method="POST"
                                             action="{{ url_for('invitations.resend_user_invitation') }}"
@@ -87,7 +105,7 @@
                                                 name="user_id"
                                                 value="{{ account.id }}"
                                             >
-                                            <button type="submit">Resend invitation</button>
+                                            <button type="submit" class="button-link">Resend invitation</button>
                                         </form>
                                     {% else %}
                                         —
@@ -99,8 +117,13 @@
                 </table>
             </div>
         {% else %}
-            <p>No accounts are available to display.</p>
+            <p class="empty-state">No Records Found</p>
         {% endif %}
+        {% if account_pages > 1 %}<nav class="pagination" aria-label="Existing account pages">
+            {% if account_page > 1 %}<a href="{{ url_for('invitations.manage_invitations', account_q=account_q, account_status=account_status, account_page=account_page-1) }}">Previous</a>{% endif %}
+            <span>Page {{ account_page }} of {{ account_pages }}</span>
+            {% if account_page < account_pages %}<a href="{{ url_for('invitations.manage_invitations', account_q=account_q, account_status=account_status, account_page=account_page+1) }}">Next</a>{% endif %}
+        </nav>{% endif %}
     </section>
 </main>
 {% endblock %}

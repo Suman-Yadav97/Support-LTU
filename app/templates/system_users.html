@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}System Users | Support LTU{% endblock %}
+{% block content %}
+<section class="page-heading"><p class="eyebrow">ADMINISTRATION</p><h1>System Users</h1><p>Search accounts and manage their current access state.</p></section>
+<section class="panel">
+    <div class="toolbar">
+        <span></span>
+        <div class="toolbar-actions">
+        <button type="button" class="secondary-button" onclick="document.getElementById('user-filter-dialog').showModal()">Filter</button>
+        {% if can_access('system_users.create') and can_access('system_users.invite') %}<a class="button-link" href="{{ url_for('invitations.manage_invitations') }}">Create</a>{% endif %}
+        </div>
+    </div>
+    <dialog class="filter-dialog" id="user-filter-dialog" aria-labelledby="user-filter-heading">
+        <form method="GET" class="filter-dialog-form">
+            <h2 id="user-filter-heading">Filter system users</h2>
+            <label for="user-search">Name</label>
+            <input id="user-search" type="search" name="q" value="{{ q }}" maxlength="80" placeholder="Search by name">
+            <label for="user-status">Status</label>
+            <select id="user-status" name="status">
+                <option value="">All statuses</option>
+                {% for option in ['INVITED', 'ACTIVE', 'LOCKED', 'DISABLED', 'DEACTIVATED'] %}
+                    <option value="{{ option }}" {% if status_filter == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+            </select>
+            <div class="filter-dialog-actions"><button type="submit" class="button-link">Search</button><button type="button" class="secondary-button" data-filter-cancel>Cancel</button></div>
+        </form>
+    </dialog>
+    {% if users %}
+    <div class="table-responsive"><table>
+        <thead><tr><th>Name</th><th>Email</th><th>Account status</th><th>Actions</th></tr></thead>
+        <tbody>{% for user in users %}
+            <tr>
+                <td>{{ user.name }}</td><td>{{ user.email }}</td><td>{{ user.status }}</td>
+                {# Visibility is per account; POST routes repeat role, state and permission checks. #}
+                <td>{% if user.can_resend or user.can_activate or user.can_disable or user.can_delete %}<details class="action-menu"><summary aria-label="Actions for {{ user.name }}">⋮</summary>
+                    <div class="action-menu-content">
+                    {% if user.can_resend %}<form method="POST" action="{{ url_for('system_users.user_action', user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="resend"><button type="submit">Resend invitation</button></form>{% endif %}
+                    {% if user.can_activate %}<form method="POST" action="{{ url_for('system_users.user_action', user_id=user.id) }}" data-confirm="Activate this account?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="activate"><button type="submit">Activate</button></form>{% endif %}
+                    {% if user.can_disable %}<form method="POST" action="{{ url_for('system_users.user_action', user_id=user.id) }}" data-confirm="Disable this account? Its current sessions will no longer authenticate."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="disable"><button type="submit">Disable</button></form>{% endif %}
+                    {% if user.can_delete %}<form method="POST" action="{{ url_for('system_users.user_action', user_id=user.id) }}" data-confirm="Deactivate this account? Its records will be retained for audit history."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><button type="submit" class="danger-action">Delete</button></form>{% endif %}
+                    </div>
+                </details>{% else %}—{% endif %}</td>
+            </tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">No Records Found</p>{% endif %}
+    {% if pages > 1 %}<nav class="pagination" aria-label="User result pages">
+        {% if page > 1 %}<a href="{{ url_for('system_users.list_users', q=q, status=status_filter, page=page-1) }}">Previous</a>{% endif %}
+        <span>Page {{ page }} of {{ pages }}</span>
+        {% if page < pages %}<a href="{{ url_for('system_users.list_users', q=q, status=status_filter, page=page+1) }}">Next</a>{% endif %}
+    </nav>{% endif %}
+</section>
+<script>
+// Confirmation prevents accidental clicks; CSRF and server-side checks enforce the real boundary.
+document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+    form.addEventListener("submit", function (event) {
+        if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    });
+});
+document.querySelectorAll("[data-filter-cancel]").forEach(function (button) {
+    button.addEventListener("click", function () {
+        const dialog = button.closest("dialog");
+        dialog.querySelector("form").reset();
+        dialog.close();
+    });
+});
+</script>
+{% endblock %}

@@ -26,6 +26,12 @@ class User(UserMixin, db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
+    # Names and an optional contact number support the authenticated profile
+    # and staff directory without inventing identity data for older accounts.
+    first_name = db.Column(db.String(80), nullable=True)
+    last_name = db.Column(db.String(80), nullable=True)
+    contact_number = db.Column(db.String(30), nullable=True)
+
     # Store email encrypted; use a keyed hash for account lookup.
     email_ciphertext = db.Column(db.LargeBinary, nullable=False)
     email_nonce = db.Column(db.LargeBinary, nullable=False)

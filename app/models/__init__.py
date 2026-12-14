@@ -12,6 +12,13 @@ from app.models.invitation import (
 )
 from app.models.audit_log import AuditLog
 from app.models.user_mfa import UserMFA
+from app.models.access_group import (
+    AccessGroup, AccessGroupPermission, RoleAccessGroup, UserAccessGroup,
+    RoleModuleAccess,
+)
+from app.models.support_request import (
+    SupportRequest, SupportRequestComment, SupportRequestStatusHistory,
+)
 
 
 __all__ = [
@@ -25,4 +32,12 @@ __all__ = [
     "ActivationAuthorisation",
     "AuditLog",
     "UserMFA",
+    "AccessGroup",
+    "AccessGroupPermission",
+    "RoleAccessGroup",
+    "UserAccessGroup",
+    "RoleModuleAccess",
+    "SupportRequest",
+    "SupportRequestComment",
+    "SupportRequestStatusHistory",
 ]

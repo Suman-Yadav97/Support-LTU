@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if group else 'Create' }} Access Group | Support LTU{% endblock %}
+{% block content %}
+<section class="page-heading"><p class="eyebrow">SETTINGS</p><h1>{{ 'Manage' if group else 'Create' }} Access Group</h1><p>Only known permissions are available, and role ceilings are always applied.</p></section>
+<section class="panel">
+    <form method="POST" class="stacked-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if group %}<input type="hidden" name="action" value="edit">{% endif %}
+        <label for="group-name">Name</label><input id="group-name" name="name" value="{{ group.name if group else '' }}" maxlength="80" required {% if group and group.is_system %}disabled{% endif %}>
+        <label for="group-description">Description</label><textarea id="group-description" name="description" maxlength="500" rows="3" {% if group and group.is_system %}disabled{% endif %}>{{ group.description if group else '' }}</textarea>
+        {# Admin sees personal and delegated options; the service still checks every grant and recipient ceiling. #}
+        <fieldset class="permission-list"><legend>Permissions</legend>
+            {% for permission in permissions %}<label class="permission-option"><input type="checkbox" name="permissions" value="{{ permission.name }}" {% if group and permission.name in selected_permissions %}checked{% endif %} {% if group and group.is_system %}disabled{% endif %}><span><strong>{{ permission.name }}</strong><small>{{ permission.description }}</small></span></label>{% endfor %}
+        </fieldset>
+        {% if not group or not group.is_system %}<button type="submit">{{ 'Save changes' if group else 'Create Access Group' }}</button>{% endif %}
+    </form>
+
+    {% if group %}
+    {% if not group.is_system %}
+    <form method="POST" class="inline-form" data-confirm="{{ 'Enable' if not group.enabled else 'Disable' }} this group? Changes affect all accounts assigned to it.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle">
+        <input type="hidden" name="enabled" value="{{ 'yes' if not group.enabled else 'no' }}">
+        <button type="submit" class="secondary-button">{{ 'Enable group' if not group.enabled else 'Disable group' }}</button>
+    </form>
+    {% if can_access('access_groups.delete') and not group.role_assignments and not group.user_assignments %}
+    <form method="POST" class="inline-form" data-confirm="Delete this unused Access Group? This cannot be undone.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete">
+        <button type="submit" class="danger-action">Delete group</button>
+    </form>
+    {% endif %}
+    {% else %}<p class="muted-text">Protected baseline groups cannot be edited or disabled.</p>{% endif %}
+
+    {% if not group.is_system or may_manage_role_assignment %}<h2>Assign to a role</h2>
+    {% for role in role_options %}
+    <form method="POST" class="assignment-row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="assignment"><input type="hidden" name="target_type" value="role"><input type="hidden" name="target_id" value="{{ role.id }}">
+        <span>{{ role.name }}</span>
+        {% if group.role_assignments|selectattr('role.name', 'equalto', role.name)|list %}<input type="hidden" name="assigned" value="no"><button type="submit" class="secondary-button">Unassign</button>{% else %}<input type="hidden" name="assigned" value="yes"><button type="submit" class="secondary-button">Assign</button>{% endif %}
+    </form>
+    {% endfor %}
+
+    {% if not group.is_system %}<h2>Assign to an individual account</h2>
+    <form method="POST" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="assignment"><input type="hidden" name="target_type" value="user">
+        <label for="target-user">Account</label><select id="target-user" name="target_id" required>{% for account in accounts %}<option value="{{ account.id }}">{{ account_names[account.id] }} ({{ account.status }})</option>{% endfor %}</select>
+        <button name="assigned" value="yes" type="submit">Assign</button><button name="assigned" value="no" type="submit" class="secondary-button">Unassign</button>
+    </form>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+</section>
+<script>
+document.querySelectorAll("form[data-confirm]").forEach(function (form) { form.addEventListener("submit", function (event) { if (!window.confirm(form.dataset.confirm)) event.preventDefault(); }); });
+</script>
+{% endblock %}

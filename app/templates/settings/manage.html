@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Manage Role Access | Support LTU{% endblock %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow">SETTINGS</p>
+    <h1>Manage role access</h1>
+    <p>Choose which existing roles can use each module. A disabled module is removed from navigation and server-side permission checks.</p>
+</section>
+{% for role in roles %}
+<section class="panel role-module-panel" aria-labelledby="role-{{ role.id }}-heading">
+    <h2 id="role-{{ role.id }}-heading">{{ role.name }}</h2>
+    <div class="table-responsive"><table>
+        <thead><tr><th>Module</th><th>Availability</th><th>Change</th></tr></thead>
+        <tbody>
+        {% for key, label in module_labels.items() %}
+            {% set allowed = key in module_permissions[role.name] %}
+            {% set locked = role.name == 'Superadmin' and key in ['settings', 'system_security'] %}
+            <tr>
+                <td>{{ label }}</td>
+                <td>{% if allowed and states.get((role.id, key), false) %}Enabled{% elif allowed %}Disabled{% else %}Not available to this role{% endif %}</td>
+                <td>
+                    {% if allowed %}
+                    <form method="POST" action="{{ url_for('settings.manage_role_access') }}" class="module-toggle-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="role_id" value="{{ role.id }}">
+                        <input type="hidden" name="module_key" value="{{ key }}">
+                        <label><input type="checkbox" name="enabled" value="yes" {% if states.get((role.id, key), false) %}checked{% endif %} {% if locked %}disabled{% endif %}> Enable</label>
+                        {% if locked %}<span class="muted-text">Recovery access is protected.</span>{% else %}<button type="submit" class="secondary-button">Save</button>{% endif %}
+                    </form>
+                    {% else %}<span class="muted-text">Fixed role permissions do not include this module.</span>{% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% endfor %}
+{% endblock %}

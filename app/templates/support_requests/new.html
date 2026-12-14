@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Raise a Support Request | Support LTU{% endblock %}
+{% block content %}
+<section class="page-heading"><p class="eyebrow">STUDENT SUPPORT</p><h1>Raise a support request</h1><p>Share enough information for the support team to understand how to help. Your request is visible only to authorised support staff.</p></section>
+<section class="panel"><form method="POST" class="stacked-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="support-type">Support type</label><select id="support-type" name="support_type" required><option value="">Choose a type</option>{% for value, label in support_types.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+    <label for="details">What support do you need?</label><textarea id="details" name="details" minlength="20" maxlength="10000" rows="8" required></textarea>
+    <button type="submit">Submit request</button>
+</form></section>
+{% endblock %}

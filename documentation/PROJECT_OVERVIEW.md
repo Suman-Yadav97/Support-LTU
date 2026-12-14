@@ -32,7 +32,7 @@ Each role will have permissions appropriate to its responsibilities.
 | Component | Technology |
 |---|---|
 | Backend | Python and Flask |
-| Frontend | HTML, CSS, JavaScript, Bootstrap 5 |
+| Frontend | HTML, CSS and JavaScript |
 | Relational database | SQLite |
 | Document database | MongoDB |
 | ORM | Flask-SQLAlchemy |
@@ -43,33 +43,34 @@ Each role will have permissions appropriate to its responsibilities.
 
 ### Implemented
 
-The initial project foundation has been established:
+The current application includes:
 
-- Flask application factory structure.
-- Application configuration through environment variables.
-- Secret-key loading and validation.
-- Flask-SQLAlchemy extension initialisation.
-- SQLite database connection configuration.
-- Development entry point.
-- Initial automated tests covering application creation, secret-key configuration and database configuration.
-- Git repository and project structure.
+- Flask application factory, environment-based configuration, CSRF protection and server-side sessions.
+- Invitation-based account activation with hashed invitation and OTP credentials.
+- Argon2id password verification, encrypted email storage and keyed email lookup.
+- Required TOTP MFA for Staff, Admin and Superadmin, with encrypted secrets and replay prevention.
+- Four fixed roles with server-side permission checks and permission-bounded Access Groups.
+- Profile and role-scoped System Users pages, including audited soft deactivation.
+- Student support request submission, staff assignment, comments visible to the request owner and authorised caseworkers, and status history.
+- SQLite/Alembic schema management and automated tests for the implemented workflows.
+- A local Mailpit Compose service for development email capture.
+- A role-scoped dashboard summary, consistent email-prefix display names, and searchable account-management views.
+- Modal server-side filters for System Users and Support Requests, with pagination retained.
+- Audited module availability controls for fixed roles, enforced by the permission service as well as navigation.
 
-### Documented and Planned
+### Remaining Planned Work
 
-The following designs and requirements have been documented but are not yet fully implemented:
-
-- System architecture and application structure.
-- SQLite and MongoDB data separation.
-- Database design and proposed schemas.
-- Role-Based Access Control and Superadmin permissions.
-- Authentication, invitation onboarding and password recovery.
-- Password hashing and email encryption.
-- Multi-Factor Authentication.
-- Session management, account lockout and concurrent-session controls.
-- Audit logging and security notifications.
-- Persistent daily cache snapshots and database-outage handling.
-- Support-case management and other application modules.
+- Password reset and self-service MFA recovery.
+- Role-specific session expiry, concurrent-session management and persistent shared rate-limit storage.
+- Production email provider, HTTPS deployment, protected backups and operational monitoring.
+- Additional modules such as file management, notifications, and the separately planned MongoDB content services.
 
 ### Development Approach
 
-Development will proceed incrementally, with each module implemented, explained, tested and documented before moving to the next stage. Features will be considered complete only after their implementation and relevant tests have been verified.
+Implemented modules are documented and tested. Features still marked as planned are not represented as available portal functionality.
+
+### Current access and portal behaviour — 14 December 2026
+
+Support-request counts and rows use the same owner/assignment scope as the request routes. The dashboard can show only records available to the signed-in role and Access Groups. Module controls can remove a module from a role's existing access; they cannot extend the fixed role permission ceiling. Admin can manage Staff and Student module access, while Superadmin can manage all four fixed roles. Superadmin Settings and System Security recovery access cannot be disabled.
+
+Account interfaces display the prefix of an `@leedstrinity.ac.uk` email address without changing the stored name fields. The invitation form no longer asks for a contact number; the database field remains for existing records and compatibility.

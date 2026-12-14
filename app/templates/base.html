@@ -23,10 +23,6 @@
 
             <div class="header-right">
                 {% if current_user.is_authenticated %}
-                    <nav class="main-nav" aria-label="Main navigation">
-                        <a href="{{ url_for('auth.dashboard') }}">Dashboard</a>
-                    </nav>
-
                     <form class="header-logout" method="POST" action="{{ url_for('auth.logout') }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="nav-button">Sign out</button>
@@ -39,15 +35,39 @@
             {% if messages %}
                 <section class="messages" aria-live="polite" aria-atomic="true">
                     {% for category, message in messages %}
-                        <div class="message message-{{ category }}">{{ message }}</div>
+                        {% if category == "login_success" %}
+                            <div class="message message-success login-toast" role="status" data-login-toast>{{ message }}</div>
+                        {% else %}
+                            <div class="message message-{{ category }}">{{ message }}</div>
+                        {% endif %}
                     {% endfor %}
                 </section>
             {% endif %}
         {% endwith %}
 
-        <main class="main-content">
+        {% if current_user.is_authenticated %}
+        <div class="portal-layout">
+            {# These links reflect permissions for usability; route decorators remain the security boundary. #}
+            <nav class="portal-sidebar" aria-label="Main navigation">
+                {% if can_access('profile.view') %}<a href="{{ url_for('profile.view_profile') }}" {% if request.endpoint == 'profile.view_profile' %}aria-current="page"{% endif %}>Profile</a>{% endif %}
+                {% if can_access('system_users.module') and can_access('system_users.view') %}<a href="{{ url_for('system_users.list_users') }}" {% if request.endpoint == 'system_users.list_users' %}aria-current="page"{% endif %}>System Users</a>{% endif %}
+                {% if can_access('support_requests.module') %}<a href="{{ url_for('support_requests.list_requests') }}" {% if request.endpoint and request.endpoint.startswith('support_requests.') %}aria-current="page"{% endif %}>Support Requests</a>{% endif %}
+                {% if can_access('settings.module') and can_access('access_groups.view') and can_access('settings.manage_role_access') %}<a href="{{ url_for('access_groups.list_groups') }}" {% if (request.endpoint and request.endpoint.startswith('access_groups.')) or request.endpoint == 'settings.manage_role_access' %}aria-current="page"{% endif %}>Settings</a>{% endif %}
+            </nav>
+            <main class="main-content portal-main">
+        {% else %}
+            <main class="main-content">
+        {% endif %}
+            {% if current_user.is_authenticated and request.endpoint != 'auth.dashboard' %}
+            <div class="page-back-wrap">
+                <a class="page-back" href="{{ portal_back_url }}" title="Return to the previous portal page">
+                    <span aria-hidden="true">←</span><span>Back</span>
+                </a>
+            </div>
+            {% endif %}
             {% block content %}{% endblock %}
         </main>
+        {% if current_user.is_authenticated %}</div>{% endif %}
 
         <footer class="site-footer">
             <span>Support LTU</span>
@@ -55,5 +75,15 @@
             <span>Leeds Trinity University</span>
         </footer>
     </div>
+    <script>
+        // The server-side flash is consumed on this response; this only controls
+        // how long the one-time confirmation remains visible in the browser.
+        document.querySelectorAll("[data-login-toast]").forEach(function (toast) {
+            window.setTimeout(function () {
+                toast.classList.add("login-toast-dismissed");
+                window.setTimeout(function () { toast.remove(); }, 300);
+            }, 10000);
+        });
+    </script>
 </body>
 </html>

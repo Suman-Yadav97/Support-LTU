@@ -17,6 +17,7 @@ Invitation permissions:
 """
 
 import hashlib
+import re
 import hmac
 import secrets
 
@@ -46,6 +47,7 @@ from app.services.email_security import (
     generate_email_lookup_hash,
     normalise_email,
 )
+from app.services.access_control import has_permission
 from app.services.password_security import (
     hash_password,
     validate_password,
@@ -138,6 +140,10 @@ def _assert_can_assign_role(actor, target_role_name):
     Neither role may create Superadmin accounts.
     """
     actor_roles = _actor_role_names(actor)
+    if not has_permission(actor.id, "system_users.invite"):
+        raise InvitationError(
+            "You do not have permission to invite accounts."
+        )
 
     if target_role_name in {"Student", "Staff"}:
         if actor_roles.intersection({"Admin", "Superadmin"}):
@@ -160,6 +166,11 @@ def _assert_can_manage_user(actor, target_user):
     Superadmin accounts are never manageable through invitations.
     """
     actor_roles = _actor_role_names(actor)
+
+    if not has_permission(actor.id, "system_users.resend_invitation"):
+        raise InvitationError(
+            "You do not have permission to manage invitations."
+        )
 
     if not actor_roles.intersection({"Admin", "Superadmin"}):
         raise InvitationError(
@@ -374,7 +385,10 @@ def _record_delivery_failure(
     db.session.commit()
 
 
-def create_invitation(email, role_name, actor, ip_address=None):
+def create_invitation(
+    email, role_name, actor, ip_address=None, first_name=None,
+    last_name=None, contact_number=None,
+):
     """Create an invited account and send its invitation.
 
     The requesting user's permissions are checked before creating
@@ -394,6 +408,29 @@ def create_invitation(email, role_name, actor, ip_address=None):
         lookup_hash = generate_email_lookup_hash(email)
     except ValueError as error:
         raise InvitationError(str(error)) from None
+
+    names = []
+    for label, value in (("First name", first_name), ("Last name", last_name)):
+        value = value.strip() if isinstance(value, str) else ""
+        allowed_name_characters = all(
+            char.isalnum() or char in " '-’." for char in value
+        )
+        if value and (
+            len(value) > 80
+            or not allowed_name_characters
+            or not any(char.isalnum() for char in value)
+        ):
+            raise InvitationError(
+                f"{label} must be at most 80 characters and contain only letters, numbers, spaces, apostrophes, hyphens or periods."
+            )
+        names.append(value or None)
+    first_name, last_name = names
+    contact_number = contact_number.strip() if isinstance(contact_number, str) else ""
+    if contact_number and (
+        len(contact_number) > 30
+        or re.fullmatch(r"\+?[0-9 ()-]{7,30}", contact_number) is None
+    ):
+        raise InvitationError("Enter a valid contact number or leave it blank.")
 
     existing_user = db.session.scalar(
         select(User).where(User.email_lookup_hash == lookup_hash)
@@ -425,6 +462,9 @@ def create_invitation(email, role_name, actor, ip_address=None):
             email_lookup_hash=lookup_hash,
             password_hash=None,
             status="INVITED",
+            first_name=first_name,
+            last_name=last_name,
+            contact_number=contact_number or None,
         )
 
         db.session.add(user)

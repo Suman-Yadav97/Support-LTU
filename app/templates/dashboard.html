@@ -18,11 +18,12 @@
 
     <div class="page-heading">
         <p class="eyebrow">SUPPORT LTU PORTAL</p>
-        <h1 id="dashboard-title">Welcome</h1>
+        <h1 id="dashboard-title">{% if is_superadmin %}SuperAdmin Dashboard{% else %}Welcome{% endif %}</h1>
         <p>Access your student support workspace to manage support requests, find university resources and stay informed about important updates. Support LTU brings student support information and services together in one place.</p>
     </div>
 
-    <!-- Account information is visible to every authenticated user. -->
+    {% if not is_superadmin %}
+    <!-- Keep account identifiers and role assignments out of the Superadmin overview. -->
     <section class="panel account-panel" aria-labelledby="account-heading">
         <div class="panel-heading">
             <div>
@@ -57,15 +58,38 @@
             </div>
         </dl>
     </section>
+    {% endif %}
 
-    <!-- Support workspace placeholder for future portal functionality. -->
     <section class="panel next-steps-panel" aria-labelledby="workspace-heading">
         <p class="eyebrow">SUPPORT SERVICES</p>
         <h2 id="workspace-heading">Your support workspace</h2>
-        <p>
-            Support request features will appear here as they are implemented
-            and made available for your account role.
-        </p>
+        {% if can_view_support %}
+        <p>{{ support_request_total }} accessible support request{% if support_request_total != 1 %}s{% endif %} match your filters.</p>
+        <form method="GET" class="dashboard-request-filters" aria-label="Filter support requests">
+            <div class="form-group">
+                <label for="total-support">Total Support</label>
+                <select id="total-support" name="total_support">
+                    {% for option in [('all', 'All'), ('10', '10'), ('25', '25'), ('50', '50')] %}
+                    <option value="{{ option[0] }}" {% if total_support_filter == option[0] %}selected{% endif %}>{{ option[1] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="support-status">Support Status</label>
+                <select id="support-status" name="support_status">
+                    <option value="">All statuses</option>
+                    {% for option in support_statuses %}<option value="{{ option }}" {% if support_status_filter == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="button-link">Apply filters</button>
+        </form>
+        {% if support_requests %}
+        <div class="table-responsive"><table>
+            <thead><tr><th>Request</th><th>Support type</th><th>Status</th></tr></thead>
+            <tbody>{% for item in support_requests %}<tr><td><a href="{{ url_for('support_requests.detail', request_id=item.id) }}">Request #{{ item.id }}</a></td><td>{{ item.type }}</td><td>{{ item.status }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="empty-state">No Records Found</p>{% endif %}
+        {% else %}<p>Support requests are not enabled for your account role.</p>{% endif %}
     </section>
 
     <!-- University support services are visible to every authenticated role. -->
@@ -261,36 +285,31 @@
             <div>
                 <p class="eyebrow">SUPPORT LTU</p>
                 <h2 id="functionality-heading">Support LTU functionality</h2>
-                <p class="muted-text">
-                    Current services and planned portal features.
-                </p>
             </div>
         </div>
 
         <div class="functionality-grid">
             <article class="functionality-card">
-                <span class="functionality-status">Planned</span>
                 <h3>Support Requests</h3>
-                <p>Submitting and tracking requests for assistance are planned features and are not currently available in the portal.</p>
+                <p>Submit support requests, track their progress and communicate with university support staff.</p>
             </article>
 
             <article class="functionality-card">
-                <span class="functionality-status">Available and planned</span>
                 <h3>University Resources</h3>
-                <p>University support links are available below. In-portal guidance and FAQs are planned.</p>
+                <p>Access useful university support services, guidance and resources from one place.</p>
             </article>
 
             <article class="functionality-card">
-                <span class="functionality-status">Planned</span>
                 <h3>Announcements</h3>
-                <p>Announcements and notifications are planned and are not currently available in Support LTU.</p>
+                <p>Stay informed about important university updates, support-service information and announcements.</p>
             </article>
 
+            {% if not is_superadmin %}
             <article class="functionality-card">
-                <span class="functionality-status">Available</span>
                 <h3>Account Information</h3>
-                <p>Your account ID and assigned roles are shown in the account information section above. Additional account services are planned.</p>
+                <p>Your account ID and assigned roles are shown in the account information section above.</p>
             </article>
+            {% endif %}
         </div>
     </section>
 

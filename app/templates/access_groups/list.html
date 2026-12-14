@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Access Groups | Support LTU{% endblock %}
+{% block content %}
+<section class="page-heading"><p class="eyebrow">SETTINGS</p><h1>Access Groups</h1><p>Permission bundles apply only within each fixed system role's limits.</p></section>
+<section class="panel">
+    <div class="toolbar"><span></span><div class="toolbar-actions"><a class="secondary-button" href="{{ url_for('settings.manage_role_access') }}">Manage role access</a><a class="button-link" href="{{ url_for('access_groups.create') }}">Create</a></div></div>
+    {% if groups %}<div class="table-responsive"><table>
+        <thead><tr><th>Name</th><th>Description</th><th>Status</th><th>Permissions</th><th>Assigned roles</th><th></th></tr></thead>
+        <tbody>{% for group in groups %}<tr>
+            <td>{{ group.name }}{% if group.is_system %}<span class="muted-text"> (system)</span>{% endif %}</td>
+            <td>{{ group.description }}</td><td>{{ 'Enabled' if group.enabled else 'Disabled' }}</td>
+            <td>{{ group.permissions|length }}</td>
+            <td>{{ group.role_assignments|map(attribute='role.name')|join(', ') or '—' }}</td>
+            <td><a href="{{ url_for('access_groups.edit', group_id=group.id) }}">Manage</a></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="empty-state">No Access Groups have been created.</p>{% endif %}
+</section>
+{% endblock %}

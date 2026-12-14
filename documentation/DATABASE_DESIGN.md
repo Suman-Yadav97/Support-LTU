@@ -1172,7 +1172,7 @@ The following database-related work remains outstanding:
 
 ## 12.8 Implementation Status Summary
 
-As of 7 December 2026, the following authentication-related database and application functionality has been implemented:
+At the 7 December 2026 checkpoint, the following authentication-related database and application functionality had been implemented:
 
 - Initial User, Role and UserRole models.
 - Failed-login counter and temporary lockout support.
@@ -1185,7 +1185,7 @@ As of 7 December 2026, the following authentication-related database and applica
 - Server-side session configuration.
 - Initial Superadmin provisioning through a CLI command.
 
-The remaining security and account-management features are recorded as planned rather than implemented.
+The remaining security and account-management features at that checkpoint were recorded as planned. Current portal status is documented in the later sections below.
 
 
 ## Database Migration Implementation — 9 December 2026
@@ -1222,8 +1222,63 @@ The four standard roles were also successfully initialised:
 - Admin
 - Superadmin
 
-Database migration verification:
-- Migration revision: `e47958a1894f (head)`
+Database migration verification at the initial-schema checkpoint:
+- Migration revision: `e47958a1894f`
 - All six expected tables present.
 - No existing application tables were overwritten.
 Further database components will be introduced incrementally during their relevant development modules. Implementation status will be updated as each component is developed and tested.
+
+## Current Portal Schema Additions — 14 December 2026
+
+The latest portal migration is `7d2c91a4b6e8` (down revision
+`5e8d2f9c41a7`). It adds nullable `first_name`, `last_name`, and
+`contact_number` fields to existing user accounts. New invited accounts can
+capture a name and optional contact number; older accounts show `Name not
+recorded` or `Not provided` rather than fabricated values.
+
+The migration adds:
+
+| Table | Purpose |
+|---|---|
+| `access_groups` | Named, enabled/disabled permission bundles, including protected system baselines |
+| `access_group_permissions` | Links bundles to the fixed permission catalog |
+| `role_access_groups` | Assigns bundles to one of the four fixed roles |
+| `user_access_groups` | Adds an individual bundle within that user's role ceiling |
+| `role_module_access` | Stores audited enabled/disabled module availability for each fixed role |
+| `support_requests` | Student-owned requests with optional Staff assignment and one of four defined statuses |
+| `support_request_comments` | Staff comments associated with a request and visible to its owner |
+| `support_request_status_history` | Chronological status transitions and required explanatory comments |
+
+The migration seeds the explicit permission catalog, the `RolePermission`
+ceilings, and protected baseline groups. Application services intersect
+editable group grants with the fixed role ceiling; the UI cannot create roles
+or permissions. Support request owner, assignee and actor foreign keys use
+`RESTRICT` so account records cannot be physically removed while case history
+depends on them. Administrative Delete actions use the existing
+`DEACTIVATED` account status instead.
+
+Effective permissions combine enabled role and individual bundles, then
+intersect those grants with the fixed role ceiling. Admin's own ceiling covers
+personal administration. A separate service allowlist permits configuration
+only within Staff and Student ceilings; those delegated permissions never
+become Admin's personal access. Superadmin retains the full catalog.
+
+The upgrade adds nullable profile columns and new tables without rewriting
+existing account rows. A downgrade drops the newly introduced request and
+Access Group tables, so it would discard data entered after this migration.
+
+`SupportRequest.details` and staff comments are stored in the authoritative
+SQLite database. They are not copied into audit reasons, application flash
+messages, or cached responses. Protect the database file and its backups using
+deployment-level access controls; application-level encryption of case text
+is not implemented.
+
+### Role module access
+
+Migration `a81c6e3f90b2` creates `role_module_access` with a unique
+`(role_id, module_key)` constraint, a fixed module-key check, a `RESTRICT`
+reference to the role and a nullable updater reference. Initial module states
+are derived from the existing role permission rows, so the migration preserves
+current grants while adding a control that can only remove them. Each update is
+audited; the protected Superadmin Settings and System Security modules remain
+enabled to preserve a recovery path.

@@ -506,3 +506,233 @@ After the session, invitation-management and dashboard corrections, the complete
 ```
 
 All 144 tests passed. Pytest reported two deprecation warnings from `migrations/env.py` calling Flask-SQLAlchemy's `get_engine()`. This is the latest full-suite result; earlier results in this log remain as historical records.
+
+### Intermediate retests during QR and dashboard work
+
+The first full-suite run after adding QR enrollment and dashboard coverage
+reported `3 failed, 144 passed, 2 warnings in 41.89s`. One failure showed that
+the manual setup key was still present in page source while its disclosure
+element was closed. The template was changed to show that key only when QR
+rendering is unavailable. The other failures were test setup/assertion issues:
+the Superadmin test had not requested the setup page, and the refresh check
+matched the toast selector in the shared script rather than a rendered toast.
+
+A second full-suite run reported `1 failed, 146 passed, 2 warnings in 35.27s`.
+The remaining assertion searched for the digit `1` anywhere in the dashboard
+HTML, where it also appears in unrelated content. It was narrowed to the
+account-detail markup. The final passing full-suite run is recorded below.
+
+## 14 December 2026 - QR Enrollment and Invitation Workflow
+
+After adding local QR rendering, pending-enrollment cleanup, the
+Superadmin-specific dashboard, and an end-to-end invitation activation test,
+the full suite was run from the project virtual environment.
+
+**Command:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Actual result:**
+
+```text
+148 passed, 2 warnings in 32.87s
+```
+
+No tests failed. The two warnings are the existing Flask-SQLAlchemy
+`get_engine()` deprecation warnings from `migrations/env.py`. This is the
+latest full-suite result; the previous execution records above are preserved
+as history.
+
+## 14 December 2026 - Access Group Policy Baseline
+
+Before the Access Group policy corrections, the complete suite was run with
+the project virtual environment.
+
+**Command:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Actual result:**
+
+```text
+2 failed, 156 passed, 2 warnings in 77.72s
+```
+
+The failures exposed two policy mismatches: Admin's personal permissions were
+being treated as its delegation limit, and assigning an individual group
+replaced the user's role groups. Specifically,
+`test_admin_cannot_create_group_with_permission_outside_own_ceiling` showed
+that Admin's full baseline let it personally receive `support_requests.view_own`,
+while `test_role_ceiling_prevents_an_access_group_privilege_escalation` showed
+that a direct group assignment removed the Student's baseline
+`support_requests.submit` grant. The two warnings were the existing
+Flask-SQLAlchemy `get_engine()` deprecations in `migrations/env.py`. This
+execution is retained as an intermediate result; it is not a passing result.
+
+### Focused Access Group regression run
+
+The first focused invocation could not start pytest capture because the
+read-only sandbox provided no writable temporary directory. No tests were
+collected in that attempt. The command was rerun with temporary-file access.
+
+**Command actually run:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_portal_modules.py
+```
+
+**Actual result:**
+
+```text
+12 passed in 22.76s
+```
+
+This focused run covered the delegation and additive-group changes before the
+additional Superadmin-only permission test was added. A later focused and full
+run will record the final test set.
+
+### Access Group and fresh migration retest
+
+**Command actually run:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_portal_modules.py tests/test_mfa_security.py::test_all_migrations_upgrade_a_fresh_database
+```
+
+**Actual result:**
+
+```text
+14 passed, 2 warnings in 27.50s
+```
+
+The two warnings are the existing Flask-SQLAlchemy `get_engine()` deprecations
+in `migrations/env.py`. This run includes the Superadmin-only permission
+coverage and migration assertions for the Admin and Superadmin permission
+seeds. A later full-suite result is recorded below.
+
+### Final Access Group and fresh migration retest
+
+**Command actually run:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_portal_modules.py tests/test_mfa_security.py::test_all_migrations_upgrade_a_fresh_database
+```
+
+**Actual result:**
+
+```text
+14 passed, 2 warnings in 37.38s
+```
+
+The warnings are the existing `get_engine()` deprecations from
+`migrations/env.py`.
+
+## 14 December 2026 - Access Group Remediation Full Suite
+
+After separating Admin delegation from personal permissions, making user
+groups additive, updating the migration seeds and completing the code-comment
+review, the complete suite was run.
+
+**Command actually run:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Actual result:**
+
+```text
+161 passed, 2 warnings in 83.54s (0:01:23)
+```
+
+There were no failing tests. Both warnings are the existing Flask-SQLAlchemy
+`get_engine()` deprecations from `migrations/env.py`, not test failures.
+Earlier failures and retests remain recorded above.
+
+### Final verification after test assertion review
+
+The focused permission and migration tests were rerun after tightening the
+delegation test to inspect the persisted bundle contents.
+
+**Focused command:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_portal_modules.py tests/test_mfa_security.py::test_all_migrations_upgrade_a_fresh_database
+```
+
+**Focused result:**
+
+```text
+14 passed, 2 warnings in 33.63s
+```
+
+The complete suite was then rerun.
+
+**Full-suite command:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Actual result:**
+
+```text
+161 passed, 2 warnings in 67.81s (0:01:07)
+```
+
+No tests failed. Both warnings are the existing Flask-SQLAlchemy
+`get_engine()` deprecations in `migrations/env.py`.
+
+## 14 December 2026 — Portal improvements and role module access
+
+The focused portal, invitation and migration checks were run after the UI and
+authorization changes:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_portal_modules.py tests/test_mfa_security.py::test_all_migrations_upgrade_a_fresh_database tests/test_invitation_service.py tests/test_invitation_routes.py
+```
+
+The actual result was `65 passed, 2 warnings in 59.04s`. The warnings were the
+existing Flask-SQLAlchemy `get_engine()` deprecations from `migrations/env.py`.
+
+The full suite was then run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The actual result was `169 passed, 2 warnings in 78.13s (0:01:18)`, with no
+failures. This is the latest full-suite result and supersedes the previous
+161-test and older 46-test full-suite records; those earlier records remain
+above for history. The two warnings are the same existing deprecations.
+
+### Final full-suite rerun — 14 December 2026
+
+After the final migration assertion was added, the complete suite was run once
+more:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The actual result was `169 passed, 2 warnings in 85.19s (0:01:25)`. There were
+no failures. The two warnings remain the Flask-SQLAlchemy `get_engine()`
+deprecations in `migrations/env.py`. This is the latest full-suite result; the
+earlier execution records above are retained for comparison and history.
+
+### Final verification after support-history display adjustment — 14 December 2026
+
+The full suite was rerun after applying the email-prefix display rule to
+support-request status history:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The actual result was `169 passed, 2 warnings in 102.31s (0:01:42)`, with no
+failures. The warnings are the existing Flask-SQLAlchemy `get_engine()`
+deprecations in `migrations/env.py`. This is now the latest full-suite result.
